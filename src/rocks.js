@@ -131,10 +131,11 @@ fn wrack(uv: vec2f, grit: f32, grain: f32) -> vec3f {
        + vec3f(0.64,0.85,0.89) * (exp(-53.0*gloss*gloss) + 0.12*fold*dome);
 }
 
-fn acorn(uv: vec2f, rock: vec3f, grain: f32, grit: f32) -> vec3f {
+fn acorn(uv: vec2f, rock: vec3f, grain: f32, grit: f32, footprint: f32) -> vec3f {
   // Stagger rows, then jitter both centres and shell sizes. Search nearby
   // cells so overlapping skirts and cast shadows cross cell boundaries.
-  let grid = uv / 0.013;
+  let pitch = 0.013;
+  let grid = uv / pitch;
   let p = grid + smoothstep(0.55,2.5,length(grid)) * vec2f(0.35*sin(grid.y*1.23),0.29*sin(grid.x*1.53));
   var color = rock;
   var shade = 1.0;
@@ -151,8 +152,11 @@ fn acorn(uv: vec2f, rock: vec3f, grain: f32, grit: f32) -> vec3f {
       let radius = select(0.397 + 0.24*hash(cell + vec2i(17,2)), 0.55, all(cell == vec2i(0)));
       shade = min(shade, 0.39 + 0.61*smoothstep(radius, radius+0.14, length(q - vec2f(0.17,-0.14))));
       let a = atan2(q.y, q.x + 0.00001);
-      let plates = cos(a*6.0 + r*4.0);
-      let ribs = cos(a*28.0 + plates + grain);
+      // Radial ridges converge toward the lid. Fade each band before
+      // its phase advances half a turn across a pixel.
+      let angle = footprint / max(pitch * length(q), 0.00001);
+      let plates = cos(a*6.0 + r*4.0) * (1.0 - smoothstep(1.5, 3.14, 6.0 * angle));
+      let ribs = cos(a*28.0 + plates + grain) * (1.0 - smoothstep(1.5, 3.14, 28.0 * angle));
       let d = length(q) / radius + 0.027*plates + 0.017*ribs + grain*0.05 + 0.09*sin(2.0*a + v*6.28);
       if (d > 1.0 || d >= nearest) { continue; }
       nearest = d;
@@ -211,7 +215,7 @@ fn stoneColor(b: Boulder, local: vec3f, normal: vec3f, point: vec3f, ray: vec3f,
     if (colonyDistance < 0.08) {
       let density = (1.0-smoothstep(0.017,0.062,margin)) * (1.0-smoothstep(0.058,0.08,colonyDistance));
       let shells = mix(color,vec3f(0.49,0.44,0.36)*(1.0+relief-0.92*flecks),density);
-      color = mix(color,mix(shells,acorn(uv,color,grain,grit),visibility),tide*(0.29+0.71*damp));
+      color = mix(color,mix(shells,acorn(uv,color,grain,grit,f),visibility),tide*(0.29+0.71*damp));
     }
     color = mix(color,living*(0.44+0.56*damp),weed*tide);
   }

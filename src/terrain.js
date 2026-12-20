@@ -28,9 +28,14 @@ fn sand(p: vec2f, footprint: f32, dry: f32) -> vec3f {
 
   // Steep slip faces cut off the grazing sun. The long windward slope
   // catches a broader highlight. Both flatten out in the wash.
-  let crest = 0.5 + 0.5 * cos(phase);
+  // A second, shorter train splits occasional crests where the wind drifts.
+  // Lose the shorter wavelength first as the surface recedes.
+  let split = smoothstep(0.22, 0.5, drift - 0.46 * folds)
+            * (1.0 - smoothstep(0.002, 0.015, footprint));
+  let crest = 0.5 + 0.5 * mix(cos(phase), -cos(2.0 * phase), 0.82 * split);
   let face = crest * crest * crest;
-  let slope = (face * face - 0.226) * 0.29 - 0.034 * sin(phase);
+  let height = 1.0 + 0.33 * folds - 0.21 * drift;
+  let slope = height * ((face * face - 0.226) * 0.29 - 0.034 * sin(phase));
   let incidence = sun.y - bedHeight(sun.xz);
   let direct = max(0.0, incidence + slope * dot(wind, sun.xz));
   let relief = dry * (1.0 - smoothstep(0.004, 0.036, footprint));
