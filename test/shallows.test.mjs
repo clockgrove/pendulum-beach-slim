@@ -25,13 +25,17 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     let p = vec2f(view.lens.x, view.pose.w);
     let ray = vec3f(0, -1, 0);
     let ground = sand(p, pixel, 0.0);
-    let bed = debris(p, ray, pixel, ground, direct);
+    let pebble = debris(p, ray, pixel, ground, direct);
+    let bed = pebble.color;
+    // The dark patch next to the pebble is its shadow, not another hit.
+    let q = vec2f(0.495, p.y);
+    let shadow = debris(q, ray, pixel, sand(q, pixel, 0.0), direct);
     let light = rockLight(vec3f(p.x, bedHeight(p), p.y), pixel, direct);
     let sky = waterReflection(ray, shallowNormal(p, pixel), pixel);
     let exposed = mix(bed, atmosphere(-ray), 0.13) * light;
     let covered = mix(bed, sky.rgb, sky.a) * light;
     let sheet = sheetAt(p);
-    samples[0][1] = sheet.flow;
+    samples[0][1] = vec4f(sheet.flow.xy, shadow.coverage, pebble.coverage);
     let point = vec3f(p.x, sheet.elevation, p.y);
     let color = strand(ray, point, vec2f(pixel), miss);
     samples[0][0] = vec4f(distance(ground, bed), distance(exposed, covered),
@@ -186,12 +190,13 @@ test("Shallows refract sand and focus sunlight outside rock shadows", { timeout:
       return rows;
     }
     const reef = await camera(-1.55, 8, "1");
-    const wash = await camera(0.495, 6.99, "0");
-    const pebble = async (time, level) => (await sample(wash, time, level))[0][0];
+    const wash = await camera(0.549, 6.99, "0");
+    const pebble = async (time, level) => (await sample(wash, time, level))[0].slice(0, 2).flat();
     return [await sample(reef, 12), await sample(reef, 12.5), await pebble(9, 0), await pebble(12, 0.065)];
   }, { code: sceneShader + probe, x, z, bed });
 
   assert.ok([first, next, before, during].flat(Infinity).every(Number.isFinite));
+  assert.deepEqual(before.slice(6), [0, 1], "only the pebble covers the sand");
   assert.ok(before[0] > 0.4, "the pebble stands out from the bare sand");
   assert.ok(during[1] > 0.05, "the film changes the reflection over the pebble");
   assert.ok(before[2] < 0.001, "the pebble is exposed at 9 seconds");
@@ -246,7 +251,7 @@ test("The moving swash exposes the pebble and covers it with a clear film", asyn
         compute: {
           module: device.createShaderModule({ code }),
           entryPoint: "probe",
-          constants: { eyeX: 0.495, lensScale: 1.5 },
+          constants: { eyeX: 0.549, lensScale: 1.5 },
         },
       });
       const output = device.createBuffer({
@@ -275,8 +280,9 @@ test("The moving swash exposes the pebble and covers it with a clear film", asyn
     }, sceneShader + probe);
   }
 
-  const [contrast, , exposedError, , dryDepth] = await pebble(0);
+  const [contrast, , exposedError, , dryDepth, , shadow, hit] = await pebble(0);
   const [, reflection, , coveredError, depth, vx] = await pebble(8);
+  assert.deepEqual([shadow, hit], [0, 1], "only the pebble covers the sand");
   assert.equal(dryDepth, 0);
   assert.ok(contrast > 0.4 && exposedError < 0.001, "the pebble is exposed");
   assert.ok(depth > 0.01 && depth < 0.04 && vx < 0, "a thin sheet drains over the pebble");

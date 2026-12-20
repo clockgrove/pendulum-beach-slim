@@ -154,9 +154,14 @@ fn chips(p: vec2f, pixel: f32, direct: f32) -> vec3f {
   return mix(vec3f(0.104, 0.077, 0.069), chip * (0.82 + direct * face), edge) + vec3f(0.15 * grit);
 }
 
-fn debris(bed: vec2f, ray: vec3f, footprint: f32, base: vec3f, direct: f32) -> vec3f {
+struct Debris {
+  color: vec3f,
+  coverage: f32,
+}
+
+fn debris(bed: vec2f, ray: vec3f, footprint: f32, base: vec3f, direct: f32) -> Debris {
   let eye = vec3f(-ray.x, bedHeight(ray.xz) - ray.y, -ray.z);
-  if (bed.x < 0.31 || footprint > 0.032 || eye.y < 0.23) { return base; }
+  if (bed.x < 0.31 || footprint > 0.032 || eye.y < 0.23) { return Debris(base, 0); }
   // Distort the bed coordinates for both rays so chipped outlines also
   // break up the contact line. Filter the small chips at walking height.
   let warp = vec2f(detail(bed * 33.0, footprint * 33.0),
@@ -202,9 +207,11 @@ fn debris(bed: vec2f, ray: vec3f, footprint: f32, base: vec3f, direct: f32) -> v
   }
   let shade = mix(1.0, s.shade, direct);
   color *= mix(vec3f(0.51, 0.58, 0.71), vec3f(1), shade) * (0.46 + 0.54 * s.contact);
-  if (s.distance > 0.0) {
+  let hit = s.distance > 0.0;
+  if (hit) {
     color = shingleColor(s, -ray, footprint, direct);
   }
-  return mix(base, color, smoothstep(0.23, 0.34, eye.y) * (1.0 - smoothstep(0.008, 0.032, footprint)));
+  let fade = smoothstep(0.23, 0.34, eye.y) * (1.0 - smoothstep(0.008, 0.032, footprint));
+  return Debris(mix(base, color, fade), select(0.0, fade, hit));
 }
 `;

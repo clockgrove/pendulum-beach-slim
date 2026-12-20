@@ -9,6 +9,8 @@ const size = width * height;
 const cameraRow = 56;
 const gravity = 9.81;
 const ticks = 60;
+const filmDepth = 0.004; // Match the wet/dry contour in strand.
+const drainTicks = 4 * ticks;
 
 // Match the f32 seed bitcast, hash, wind frame and travelling modes of seaSurface.
 function spectrum(wind, direction, seed) {
@@ -59,8 +61,10 @@ export function createSwash({ wind = 7, direction = 0, seed = 49 } = {}) {
   const waves = spectrum(wind, direction, seed);
   const bed = new Float32Array(size);
   const data = new Float32Array(size * 4);
-  const result = { width, height, x, z: 0, spacing, bed, data, inflow: 0 };
+  const wetness = new Float32Array(size);
+  const result = { width, height, x, z: 0, spacing, bed, data, wetness, inflow: 0 };
   const depth = new Float64Array(size);
+  const film = new Float64Array(size);
   const vx = new Float64Array(size);
   const vz = new Float64Array(size);
   const foam = new Float64Array(size);
@@ -76,16 +80,16 @@ export function createSwash({ wind = 7, direction = 0, seed = 49 } = {}) {
   let frozen;
   function frozenWindow(row, seconds) {
     const origin = Math.round(result.z / spacing);
-    frozen ??= { row: origin, data: data.slice(), tiles: new Map() };
+    frozen ??= { row: origin, data: data.slice(), wetness: wetness.slice(), tiles: new Map() };
     const tiles = new Map();
     const side = Math.sign(row - frozen.row);
     const stride = height / 2;
     function tile(start) {
-      if (start === frozen.row) return frozen.data;
+      if (start === frozen.row) return frozen;
       if (!tiles.has(start)) {
         const cached = frozen.tiles.get(start);
         tiles.set(start, cached ?? createSwash({ wind, direction, seed })
-          .frame(seconds, (start + cameraRow) * spacing).data);
+          .frame(seconds, (start + cameraRow) * spacing));
       }
       return tiles.get(start);
     }
@@ -94,13 +98,15 @@ export function createSwash({ wind = 7, direction = 0, seed = 49 } = {}) {
       const distance = side * (world - frozen.row - stride);
       const step = Math.max(0, Math.floor(distance / stride));
       const start = frozen.row + side * step * stride;
-      const a = tile(start);
+      const first = tile(start);
       // Retain the central half and cross-fade into the next interior
       // before the final eight rows affected most by the side wall.
       const t = Math.min(1, Math.max(0, (distance - step * stride - stride / 2) / (stride / 2 - 8)));
       const blend = t * t * (3 - 2 * t);
       const next = start + side * stride;
-      const b = blend ? tile(next) : a;
+      const second = blend ? tile(next) : first;
+      const a = first.data;
+      const b = second.data;
       for (let col = 0; col < width; col++) {
         const i = r * width + col;
         const j = ((world - start) * width + col) * 4;
@@ -115,6 +121,9 @@ export function createSwash({ wind = 7, direction = 0, seed = 49 } = {}) {
         vx[i] = h ? (left * a[j + 1] + right * b[k + 1]) / h : 0;
         vz[i] = h ? (left * a[j + 2] + right * b[k + 2]) / h : 0;
         foam[i] = h ? (left * a[j + 3] + right * b[k + 3]) / h : 0;
+        // Exposed cells retain water in the sand even at zero sheet depth.
+        const damp = (1 - blend) * first.wetness[j / 4] + blend * second.wetness[k / 4];
+        film[i] = h >= filmDepth ? drainTicks : damp * drainTicks;
         speed = Math.max(speed, Math.hypot(vx[i], vz[i]) + Math.sqrt(gravity * h));
       }
     }
@@ -133,7 +142,7 @@ export function createSwash({ wind = 7, direction = 0, seed = 49 } = {}) {
       }
     }
     const start = shift > 0 ? size - count : 0;
-    for (const field of [depth, vx, vz, foam, bed]) {
+    for (const field of [depth, vx, vz, foam, bed, film]) {
       if (shift > 0) field.copyWithin(0, count);
       else field.copyWithin(count, 0);
     }
@@ -149,6 +158,7 @@ export function createSwash({ wind = 7, direction = 0, seed = 49 } = {}) {
         vx[i] = wet ? vx[near] : 0;
         vz[i] = wet ? vz[near] : 0;
         foam[i] = wet ? foam[near] : 0;
+        film[i] = depth[i] >= filmDepth ? drainTicks : reset ? 0 : film[near];
         if (!reset) result.inflow += depth[i] * spacing * spacing;
       }
     }
@@ -227,6 +237,7 @@ export function createSwash({ wind = 7, direction = 0, seed = 49 } = {}) {
       const old = depth[i];
       const h = old + ratio * volume[i];
       depth[i] = h;
+      film[i] = h >= filmDepth ? drainTicks : Math.max(0, film[i] - dt * ticks);
       if (h < 0.0002) {
         vx[i] = vz[i] = foam[i] = 0;
         continue;
@@ -279,6 +290,7 @@ export function createSwash({ wind = 7, direction = 0, seed = 49 } = {}) {
       tick++;
     }
     for (let i = 0; i < size; i++) {
+      wetness[i] = film[i] / drainTicks;
       data[4 * i] = depth[i];
       data[4 * i + 1] = vx[i];
       data[4 * i + 2] = vz[i];

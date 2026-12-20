@@ -75,6 +75,23 @@ velocities in m/s and breaking intensity from 0 to 1. Both `data` and `bed` are
 Float32Arrays. `bed[i]` is elevation above still water in metres, including rock tops.
 `inflow` is cumulative net volume in cubic metres through the moving grid boundary.
 
+The `wetness` Float32Array records the last wash at each cell. A sheet at least 4 mm deep
+sets `wetness[i]` to 1. After the visible edge retreats, it falls linearly to 0 over four
+seconds unless another wave reaches the cell first. The mirror fades before the grains dry.
+
+To see the same strip of sand drain over four seconds, run this on a GPU capture host.
+The middle frame is the wet-sand-sheen study.
+Remove `t` from the study URL to watch the backwash live.
+
+```sh
+node scripts/gpu-capture.mjs --out shots \
+  --ready 'window.beachReady && !window.beachStats.software && window.beachStats.tier === "high"' \
+  '/index.html?study=wet-sand-sheen&t=7.25&seed=1&tier=high&clouds=scattered@1920x1080' \
+  '/index.html?study=wet-sand-sheen&t=8.75&seed=1&tier=high&clouds=scattered@1920x1080' \
+  '/index.html?study=wet-sand-sheen&t=11.25&seed=1&tier=high&clouds=scattered@1920x1080'
+node scripts/look.mjs measure wet-sand-sheen shots/01-1920x1080.png
+```
+
 ## License
 
 Code: MIT ([LICENSE](LICENSE)). Third-party assets and libraries: [CREDITS.md](CREDITS.md). Reference photographs:
