@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSwash } from "../src/swash.js";
-
-function cell({ width, x, z, spacing }, px, pz) {
-  return Math.round((px - x) / spacing) + width * Math.round((pz - z) / spacing);
-}
+import { cell } from "./swash-edge.js";
 
 test("a retreating 4 mm sheet leaves four seconds of wetness until the next wash", () => {
   const { frame } = createSwash();

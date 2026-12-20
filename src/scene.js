@@ -1,5 +1,6 @@
 import { debrisShader } from "./debris.js";
 import { rockShader } from "./rocks.js";
+import { sprayShader } from "./spray.js";
 import { terrainShader } from "./terrain.js";
 
 export const sceneShader = /* wgsl */ `
@@ -25,6 +26,14 @@ var<private> view: View;
 @group(0) @binding(3) var swashSampler: sampler;
 @group(0) @binding(4) var swashBed: texture_2d<f32>;
 @group(0) @binding(5) var<uniform> weather: vec4f;
+@group(1) @binding(0) var swashHistory: texture_2d<f32>;
+struct History {
+  displacement: vec2f,
+  reach: vec4f,
+  strength: vec4f,
+  weights: vec4f,
+}
+var<private> history: History;
 
 @vertex
 fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -250,6 +259,7 @@ fn headlands(ray: vec3f, pixel: f32, background: vec3f) -> vec3f {
 ${terrainShader}
 ${rockShader}
 ${debrisShader}
+${sprayShader}
 
 fn offshoreSky(ray: vec3f, pixel: f32) -> vec3f {
   let sunset = view.sea.z == 2.0;
@@ -500,7 +510,7 @@ fn waterReflection(ray: vec3f, normal: vec3f, pixel: f32) -> vec4f {
 
 // Approximate the folds of focused sunlight by the gaps between the two
 // nearest moving wave centres. A sharp core sits inside a broader halo.
-fn lightNet(uv: vec2f, width: f32) -> f32 {
+fn cellWalls(uv: vec2f, width: f32, time: f32) -> f32 {
   if (width >= 0.25) { return 0.0; }
   let cell = vec2i(floor(uv));
   let local = fract(uv) - 0.5;
@@ -510,7 +520,7 @@ fn lightNet(uv: vec2f, width: f32) -> f32 {
       let offset = vec2i(x, y);
       let id = cell + offset;
       let phase = 6.283185 * vec2f(hash(id), hash(id + vec2i(41, 9)));
-      let centre = vec2f(offset) + 0.36 * sin(phase + vec2f(1.43, 1.77) * view.frame.z);
+      let centre = vec2f(offset) + 0.36 * sin(phase + vec2f(1.43, 1.77) * time);
       let d = dot(centre - local, centre - local);
       nearest = vec2f(min(nearest.x, d), min(nearest.y, max(nearest.x, d)));
     }
@@ -529,8 +539,8 @@ fn caustics(bed: vec2f, footprint: f32, light: f32) -> f32 {
   let source = bed + sun.xz * (1.13 * depth);
   let bend = shallowRipples(source, footprint);
   let uv = source * vec2f(9.1, 12.4) + 0.79 * bend - vec2f(0.68, 0.16) * view.frame.z;
-  let broad = lightNet(uv, 12.4 * footprint);
-  let fine = lightNet(uv * 3.6 + 1.4 * bend + 0.9 * view.frame.z, 45.0 * footprint);
+  let broad = cellWalls(uv, 12.4 * footprint, view.frame.z);
+  let fine = cellWalls(uv * 3.6 + 1.4 * bend + 0.9 * view.frame.z, 45.0 * footprint, view.frame.z);
   let strength = detail(source * 9.4 - view.frame.z * 0.47, 9.4 * footprint);
   let shoal = 1.0 - smoothstep(0.064, 0.104, depth + 0.028 * strength);
   let focus = smoothstep(-0.27, 0.17, strength + bend.x * 0.44);
@@ -645,6 +655,26 @@ fn incidentFraction() -> f32 {
 
 fn pixelSize() -> f32 {
   return max(lensScale / uniforms.frame.y, 0.73 / uniforms.frame.x);
+}
+
+fn strandedFoam(p: vec2f, width: f32) -> f32 {
+  // Neighbouring cells can hold separate retreats. Filter their coverage,
+  // since averaging reaches would draw a third line on bare sand.
+  let distance = p.x - history.reach;
+  let strength = select(vec4f(0), history.strength, abs(distance) <= vec4f(0.14));
+  if (all(strength <= vec4f(0)) || width > 0.06) { return 0.0; }
+  // Once exposed, even the smallest bubbles are pinned to the grains.
+  let drift = detail(p * vec2f(3.0, 7.0), 7.0 * width);
+  let froth = detail(p * 55.0, 55.0 * width);
+  let pores = noise(p * 264.0, 264.0 * width);
+  let cells = cellWalls((p + 0.006 * froth) * 82.0, 82.0 * width, 0.0);
+  let centre = distance + 0.072 * drift + 0.016 * froth;
+  let band = 1.0 - smoothstep(vec4f(0.004), vec4f(0.046 + width), abs(centre));
+  let clumps = band + 0.93 * froth + 0.51 * pores + 0.56 * cells;
+  let cover = smoothstep(vec4f(1.01), vec4f(1.23), clumps + strength);
+  let fade = smoothstep(vec4f(0), vec4f(0.39), strength);
+  let relief = clamp(0.94 + 0.12 * pores + 0.18 * cells, 0.0, 1.0);
+  return dot(history.weights, cover * fade) * relief * (1.0 - smoothstep(0.02, 0.06, width));
 }
 
 // The film lies below the elevation plane in the atlas. Sample it only
@@ -817,21 +847,26 @@ fn strand(ray: vec3f, point: vec3f, span: vec2f, rock: vec4f) -> vec3f {
 
     // Bubbles pile up in a narrow lip, then open into patches behind it.
     // During backwash the tongue thins and leaves less foam on the film.
-    let pores = noise(p * 320.0, footprint * 320.0);
+    let material = p - history.displacement;
+    let pores = noise(material * 320.0, footprint * 320.0);
     let lip = edge - 0.009 * froth - 0.004 * pores;
     let rim = 1.0 - smoothstep(0.016, 0.027 + blur, lip);
     let reach = mix(0.33, 1.12, smoothstep(-0.1, 0.8, velocity.x));
 
     // Distort small cells with the same advected eddies as the moving rim.
-    let warp = vec2f(froth, ripple.y) * 0.017;
-    let cells = lightNet((p + warp - velocity * 0.09) * 31.0, footprint * 31.0);
-    let fine = detail((p + warp) * 68.0, footprint * 68.0);
-    let lace = froth * 0.72 + fine * 0.58 + cells * 0.52 + pores * 0.18;
+    let eddy = detail(material * 10.0, footprint * 10.0);
+    let warp = vec2f(eddy, froth) * 0.013;
+    let cells = cellWalls((material + warp) * 31.0, footprint * 31.0, 0.0);
+    let fine = detail((material + warp) * 68.0, footprint * 68.0);
+    let lace = eddy * 0.61 + fine * 0.58 + cells * 0.62 + pores * 0.18;
     let bridge = smoothstep(0.0, 0.065, edge + 0.14 * lace);
     let trail = bridge * (1.0 - smoothstep(0.06, reach, edge));
-    let aeration = max(trail, max(breaker, runoff));
+    // As the sheet loses air, the thin centres pop before the walls.
+    let air = mix(smoothstep(0.008, 0.17, breaker), 1.0, continuation);
+    let aeration = max(trail * (0.41 + 0.59 * air), max(breaker, runoff));
     let bubbles = smoothstep(0.40, 0.53, lace + 0.67 * aeration);
-    let coverage = max(rim, bubbles * smoothstep(0.10, 0.32, aeration));
+    let remaining = max(runoff, mix(smoothstep(0.009, 0.048, breaker), 1.0, continuation));
+    let coverage = remaining * max(rim, bubbles * smoothstep(0.20, 0.34, aeration));
     let foam = activeSurf * coverage * (1.0 - smoothstep(0.3, 1.5, footprint));
     let white = mix(vec3f(0.826, 0.844, 0.91), vec3f(0.84, 0.86, 0.92) + 0.11 * dot(normal, sun), direct);
     let frosted = white + 0.074 * fine + 0.13 * pores + 0.05 * cells;
@@ -847,6 +882,16 @@ fn strand(ray: vec3f, point: vec3f, span: vec2f, rock: vec4f) -> vec3f {
     let sunset = color * tint + vec3f(0.14, 0.014, 0.01);
     let warm = vec3f(0.10, 0.0, 0.0) - color * vec3f(0.0, 0.15, 0.055);
     color = mix(color, mix(color, sunset, glancing) + backlit * warm, direct * glow * water * light);
+  }
+  if (depth < 0.005 && continuation < 1.0) {
+    let exposed = (1.0 - smoothstep(0.003, 0.005, depth)) * (1.0 - continuation);
+    let coverage = exposed * strandedFoam(p, footprint);
+    if (coverage > 0.0) {
+      // Blend the bright bubbles and darker sand in approximate linear light.
+      let white = mix(vec3f(0.826, 0.844, 0.91), vec3f(0.96, 0.91, 0.82), direct);
+      let bubbles = white * light;
+      color = sqrt(mix(color * color, bubbles * bubbles, coverage));
+    }
   }
   // Carry the offshore haze across the breaking waves under scattered clouds.
   let hazeRate = select(0.0022, mix(0.0022, 0.018, smoothstep(0.0, 2.8, -p.x)), view.weather.y == 1.0);
@@ -899,6 +944,31 @@ fn cameraEye() -> vec3f {
   return eye;
 }
 
+fn sampleHistory(p: vec2f, wet: bool) -> History {
+  let cell = (p - view.lens.zw) / cellSize;
+  let grid = vec2f(textureDimensions(swashHistory));
+  // Gather at the quad centre so sampler rounding never switches the
+  // four corners before the bilinear weights wrap to the next cell.
+  let centre = (floor(cell) + 1.0) / grid;
+  let f = fract(cell);
+  let weights = vec4f(1.0 - f.x, f.x, f.x, 1.0 - f.x) * vec4f(f.yy, 1.0 - f.yy);
+  let reach = textureGather(2, swashHistory, swashSampler, centre);
+  let strength = textureGather(3, swashHistory, swashSampler, centre);
+  let uv = (cell + 0.5) / grid;
+  let displacement = textureSampleLevel(swashHistory, swashSampler, uv, 0).xy;
+  var record = History(displacement, reach, strength, weights);
+  if (!wet) { return record; }
+  // Interpolate displacement only between wet samples. Mixing in zero
+  // from a dry neighbour would squeeze metres of lace into one cell.
+  let depth = textureGather(0, swash, swashSampler, centre);
+  if (all(depth >= vec4f(0.01))) { return record; }
+  let water = weights * smoothstep(vec4f(0.0), vec4f(0.01), depth);
+  let dx = textureGather(0, swashHistory, swashSampler, centre);
+  let dz = textureGather(1, swashHistory, swashSampler, centre);
+  record.displacement = vec2f(dot(water, dx), dot(water, dz)) / max(0.0001, dot(water, vec4f(1.0)));
+  return record;
+}
+
 fn cameraRay(pos: vec2f, pixel: f32) -> vec3f {
   let size = view.frame.xy;
   let uv = (pos - 0.5 * size) * vec2f(pixel, -pixel);
@@ -931,7 +1001,9 @@ fn offshoreMain(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   } else {
     color = litSky(ray, pixel);
   }
-  return dithered(pos.xy, cloudLayer(ray, pixel, color));
+  color = cloudLayer(ray, pixel, color);
+  if (offshoreStudy() || view.sea.z == 6.0) { color = windSurf(ray, pixel, toSea, color); }
+  return dithered(pos.xy, color);
 }
 
 @fragment
@@ -959,6 +1031,7 @@ fn shoreMain(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     if (water >= 0.0 || down > 0.0 || ray.y < 0.0) {
       let width = pixel * distance / max(0.08, abs(ray.y));
       let area = select(span, mix(vec2f(width), span, coastBlend(point.z)), water >= 0.0);
+      history = sampleHistory(point.xz, water >= 0.0);
       color = shoreSurface(ray, point, area, hit, toSea, pixel);
     } else {
       color = litSky(ray, pixel);
@@ -974,6 +1047,8 @@ fn shoreMain(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     let shade = hit.g * vec3f(0.66, 0.75, 0.8);
     color = dusk(mix(shade, hit.rgb, direct), vec3f(0.01, 0.018, 0.033));
   }
+  let visible = select(distance, min(distance, hit.w), hit.w >= 0.0);
+  color = windSurf(ray, pixel, visible, color);
   return dithered(pos.xy, color);
 }
 `;

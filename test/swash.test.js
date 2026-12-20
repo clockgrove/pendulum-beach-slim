@@ -3,23 +3,13 @@ import test from "node:test";
 import { createSwash } from "../src/swash.js";
 import { bedHeight } from "../src/terrain.js";
 import { rocks } from "../src/rocks.js";
+import { cell, edge } from "./swash-edge.js";
 
-function sample({ x, z, spacing, width, data, bed }, px, pz) {
-  const i = Math.round((px - x) / spacing) + width * Math.round((pz - z) / spacing);
+function sample(field, px, pz) {
+  const { data, bed } = field;
+  const i = cell(field, px, pz);
   const [h, u, v, breaking] = data.subarray(i * 4, i * 4 + 4);
   return { h, u, v, breaking, roof: bed[i] };
-}
-
-function edge({ x, z, spacing, width, data }, pz, interpolate = false) {
-  const start = width * Math.round((pz - z) / spacing);
-  for (let i = width - 1; i >= 0; i--) {
-    const j = 4 * (start + i);
-    if (!(data[j] > 0.005)) continue;
-    // In calm water the 5 mm contour moves less than a whole cell.
-    const fraction = interpolate ? (data[j] - 0.005) / (data[j] - data[j + 4]) : 0;
-    return x + (i + fraction) * spacing;
-  }
-  assert.fail("missing waterline");
 }
 
 function checkField({ data, bed, spacing, width, height, inflow }) {

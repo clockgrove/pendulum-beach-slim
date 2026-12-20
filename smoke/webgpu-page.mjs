@@ -13,6 +13,7 @@ export const sceneFiles = new Map(
     "/src/rocks.js",
     "/src/scene.js",
     "/src/sound-field.js",
+    "/src/spray.js",
     "/src/swash.js",
     "/src/terrain.js",
   ].map((path) => [path, fileURLToPath(new URL(".." + path, import.meta.url))]),
