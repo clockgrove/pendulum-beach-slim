@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#20272a" />
+    <title>Golden Hour · Malibu</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <canvas
+      id="beach"
+      tabindex="0"
+      aria-label="Malibu beach at golden hour"
+      aria-describedby="instructions"
+    ></canvas>
+    <p id="instructions" class="sr-only">
+      Drag or use the arrow keys to look around. Hold W or S to walk along the
+      shore. Press C to crouch or stand.
+    </p>
+    <p id="status" role="status">Opening the beach…</p>
+    <div id="controls" hidden>
+      <div class="glass performance">
+        <label title="Render quality">
+          <span class="light"></span>
+          <select id="quality" aria-label="Render quality">
+            <option value="auto">Auto</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m7 10 5 5 5-5" />
+          </svg>
+        </label>
+        <span id="metrics"></span>
+      </div>
+      <div
+        class="glass movement"
+        role="group"
+        aria-label="Move along the shore"
+      >
+        <button
+          id="back"
+          title="Walk back (S)"
+          aria-label="Walk back"
+          aria-keyshortcuts="s"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v16m-7-7 7 7 7-7" />
+          </svg>
+        </button>
+        <button
+          id="forward"
+          title="Walk forward (W)"
+          aria-label="Walk forward"
+          aria-keyshortcuts="w"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 20V4m-7 7 7-7 7 7" />
+          </svg>
+        </button>
+        <button
+          id="crouch"
+          title="Crouch or stand (C)"
+          aria-keyshortcuts="c"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-6-6 6 6 6-6M4 21h16" />
+          </svg>
+          <span>Crouch</span>
+        </button>
+      </div>
+    </div>
+  </body>
+</html>

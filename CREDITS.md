@@ -17,6 +17,12 @@
 
 See [package-lock.json](package-lock.json) for versions and the installed `@img/sharp-libvips-*/README.md` for the full list of bundled libraries and licences on each platform.
 
+## Browser tests
+
+| Library | Source | Licence |
+|---|---|---|
+| Playwright and Playwright Core | [Microsoft Playwright](https://github.com/microsoft/playwright) | [Apache-2.0](https://github.com/microsoft/playwright/blob/main/LICENSE) |
+
 ## Photographs
 
 [The source catalogue](reference/SOURCES.md) describes each study and its edits. Both halves of `docs/swash-comparison.png` use the same CC0 photograph, `swash-foam.jpg`.
