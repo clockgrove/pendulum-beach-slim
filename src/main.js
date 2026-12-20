@@ -44,8 +44,8 @@ const causticsCamera = {
   x: -1.567,
   y: standingHeight,
   z: 8.3885,
-  yaw: -Math.PI / 2,
-  pitch: -1.25,
+  yaw: -1.56770,
+  pitch: -1.39645,
   scale: 1.5,
   crouched: true,
 };

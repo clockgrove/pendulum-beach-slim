@@ -496,7 +496,9 @@ fn throughWater(bed: vec3f, path: f32) -> vec3f {
   let green = vec3f(0.093, 0.34, 0.271);
   let blue = vec3f(0.035, 0.205, 0.342);
   let scattered = mix(green, blue, smoothstep(0.33, 1.02, path));
-  let transmission = exp(-3.1 * path * smoothstep(0.0, 0.32, path));
+  // Keep the first handspan clear, then build up the green scattering
+  // as the ray crosses more suspended sand in the surf.
+  let transmission = exp(-3.1 * path * smoothstep(0.14, 0.56, path));
   return mix(scattered, bed, transmission);
 }
 
@@ -533,18 +535,21 @@ fn cellWalls(uv: vec2f, width: f32, time: f32) -> f32 {
 }
 
 fn caustics(bed: vec2f, footprint: f32, light: f32) -> f32 {
-  let depth = max(0.0, -bedHeight(bed));
+  let frequency = vec2f(9.1, 12.4);
+  // Include the ripple drift over a short exposure in the filter width.
+  let width = frequency.y * length(vec2f(footprint, 0.0015));
+  if (light <= 0.55 || width >= 0.25) { return 0.0; }
+  let depth = sheetAt(bed).flow.x;
   let direct = smoothstep(0.55, 1.0, light) * smoothstep(0.0, 0.055, depth);
-  if (direct <= 0.0 || footprint >= 0.02) { return 0.0; }
   let source = bed + sun.xz * (1.13 * depth);
   let bend = shallowRipples(source, footprint);
-  let uv = source * vec2f(9.1, 12.4) + 0.79 * bend - vec2f(0.68, 0.16) * view.frame.z;
-  let broad = cellWalls(uv, 12.4 * footprint, view.frame.z);
-  let fine = cellWalls(uv * 3.6 + 1.4 * bend + 0.9 * view.frame.z, 45.0 * footprint, view.frame.z);
+  let uv = source * frequency + 0.79 * bend - vec2f(0.68, 0.16) * view.frame.z;
+  let broad = cellWalls(uv, width, view.frame.z);
+  let fine = cellWalls(uv * 3.6 + 1.4 * bend + 0.9 * view.frame.z, 3.6 * width, view.frame.z);
   let strength = detail(source * 9.4 - view.frame.z * 0.47, 9.4 * footprint);
-  let shoal = 1.0 - smoothstep(0.064, 0.104, depth + 0.028 * strength);
+  let shoal = 1.0 - smoothstep(0.11, 0.18, depth + 0.028 * strength);
   let focus = smoothstep(-0.27, 0.17, strength + bend.x * 0.44);
-  return direct * (broad * (0.38 + 0.88 * focus) * (1.0 - 0.46 * shoal)
+  return direct * (broad * (0.66 + 0.60 * focus) * (1.0 - 0.28 * shoal)
                  + fine * shoal * (0.76 - 0.57 * focus));
 }
 
@@ -555,7 +560,7 @@ fn submergedSand(hit: vec3f, footprint: f32, direct: f32) -> vec3f {
   let ridges = sin(p.x * 69.0 + 5.0 * detail(p * 5.2, footprint * 5.2) + p.y * 24.0);
   let relief = ridges * (1.0 - smoothstep(0.004, 0.026, footprint));
   let base = pigment * 0.69 + vec3f(0.291, 0.231, 0.111) + 0.044 * relief;
-  let focused = vec3f(0.56, 0.525, 0.45) * caustics(p, footprint, light * direct);
+  let focused = vec3f(0.65, 0.62, 0.49) * caustics(p, footprint, light * direct);
   let sandColor = mix(pigment, base, smoothstep(0.0, 0.064, hit.z));
   let lit = mix(sandColor.g * vec3f(0.76, 0.83, 0.92), sandColor, direct) * light + focused;
   return throughWater(lit, hit.z);
