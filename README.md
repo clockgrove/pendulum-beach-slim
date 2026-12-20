@@ -6,6 +6,13 @@ It is built by [Pendulum](https://github.com/clockgrove/pendulum), which turns G
 requests with a coding agent. Each part of the scene is an Objective issue; follow the closed ones to see how it was
 made.
 
+## Hear the beach
+
+Tap or click once to start the sound. Use the speaker button beside **Crouch** to mute or
+restore it. Turn or walk to hear the breakers, wash and retreating pebbles change position
+around you. The wind comes from upwind. A frozen view holds the waves in place while you
+listen. All four sounds are synthesised in the page with Web Audio.
+
 ## Change the day
 
 Drag **Sun** left from golden hour to dusk, choose **Clear**, **Scattered** or **Overcast**,

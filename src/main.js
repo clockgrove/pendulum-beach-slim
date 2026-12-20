@@ -1,6 +1,8 @@
 import { detailCamera } from "./debris.js";
 import { colonyCamera, wetCamera } from "./rocks.js";
 import { bedHeight, dryCamera } from "./terrain.js";
+import { createBeachAudio } from "./beach-audio.js";
+import { soundSources } from "./sound-field.js";
 import { createSwash } from "./swash.js";
 import { sceneShader } from "./scene.js";
 import {
@@ -123,6 +125,61 @@ let dirty = true;
 let running = true;
 window.beachReady = false;
 
+const sound = document.querySelector("#sound");
+let audioContext;
+let mix;
+let audible = false;
+let field;
+
+function showSoundState() {
+  sound.setAttribute("aria-pressed", String(audible));
+  sound.title = audible ? "Mute sound" : "Enable sound";
+}
+
+function disableSound(error) {
+  if (error) console.warn("Sound unavailable", error);
+  audible = false;
+  showSoundState();
+  sound.hidden = true;
+  if (audioContext && audioContext.state !== "closed") {
+    audioContext.close().catch((error) => console.warn("Closing audio failed", error));
+  }
+}
+
+function updateSound() {
+  if (audible && field) mix.update(soundSources(field, weather, pose), pose);
+}
+
+function setSound(enabled) {
+  if (!running || sound.hidden) return;
+  try {
+    audioContext ??= new AudioContext();
+    if (enabled) audioContext.resume().catch(disableSound);
+    mix ??= createBeachAudio(audioContext);
+    audible = enabled;
+    updateSound();
+    mix.setMuted(!enabled);
+    showSoundState();
+  } catch (error) {
+    disableSound(error);
+  }
+}
+
+sound.hidden = !window.AudioContext;
+sound.onclick = () => setSound(!audible);
+
+function startSound(event) {
+  if (!audioContext && event.button === 0 && !sound.contains(event.target)) {
+    setSound(true);
+  }
+}
+
+// Mouse activation starts on press. Touch grants it on release.
+window.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "mouse") startSound(event);
+});
+window.addEventListener("pointerup", startSound);
+
 function setCrouched(low) {
   crouched = low;
   pose.y = low ? Math.max(0, bedHeight(pose.x, pose.z)) + 0.24 : camera.y;
@@ -234,7 +291,10 @@ function bindCamera() {
       keys.add(event.code);
     }
   };
-  window.onkeyup = (event) => keys.delete(event.code);
+  window.onkeyup = (event) => {
+    if (event.target === sound && event.code === "Space") return;
+    return keys.delete(event.code);
+  };
   window.onblur = () => {
     keys.clear();
     walkers.clear();
@@ -283,7 +343,7 @@ async function renderer(device) {
   let simulation = createSwash({ wind, direction: weather.direction, seed });
   let seconds = frozen ? time : 0;
   let cameraZ = pose.z;
-  let field = simulation.frame(seconds, cameraZ, frozen);
+  field = simulation.frame(seconds, cameraZ, frozen);
   const size = [field.width, field.height];
   function texture(format) {
     return device.createTexture({
@@ -350,6 +410,11 @@ async function renderer(device) {
       cameraZ = pose.z;
       field = simulation.frame(seconds, cameraZ, frozen);
       upload();
+    }
+    try {
+      updateSound();
+    } catch (error) {
+      disableSound(error);
     }
     values.set([
       w,
@@ -470,6 +535,7 @@ async function benchmark(device, draw, tier) {
 function stop(error) {
   if (!running) return;
   running = false;
+  disableSound();
   window.beachReady = false;
   controls.hidden = true;
   status.hidden = false;
@@ -551,7 +617,7 @@ async function start() {
     }
     dirty = true;
   };
-  controls.hidden = frozen;
+  controls.hidden = frozen && !audioContext;
   if (frozen) {
     const reveal = () => {
       if (running) controls.hidden = false;

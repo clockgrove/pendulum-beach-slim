@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "pretest": "if [ \"$GITHUB_ACTIONS\" = true ]; then playwright install --only-shell chromium; fi",
-    "test": "node --test",
+    "test": "node --test $([ \"$GITHUB_ACTIONS\" = true ] && echo --test-concurrency=1)",
     "posttest": "if [ \"$GITHUB_ACTIONS\" = true ]; then npm run test:smoke; fi",
     "test:smoke": "node --test smoke/shore-browser.mjs"
   },

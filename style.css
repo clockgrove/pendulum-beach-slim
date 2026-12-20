@@ -213,3 +213,8 @@ label svg {
 #crouch[aria-pressed="true"] svg {
   transform: rotate(180deg);
 }
+#sound[hidden],
+#sound[aria-pressed="false"] .waves,
+#sound[aria-pressed="true"] .cross {
+  display: none;
+}

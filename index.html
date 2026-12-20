@@ -21,7 +21,8 @@
     ></canvas>
     <p id="instructions" class="sr-only">
       Drag or use the arrow keys to look around. Hold W or S to walk along the
-      shore. Press C to crouch or stand.
+      shore. Press C to crouch or stand. Tap or click to hear the beach. Use
+      the Sound button to mute or restore it.
     </p>
     <p id="status" role="status">Opening the beach…</p>
     <div id="controls" hidden>
@@ -82,7 +83,7 @@
       <div
         class="glass movement"
         role="group"
-        aria-label="Move along the shore"
+        aria-label="Movement and sound"
       >
         <button
           id="back"
@@ -114,6 +115,18 @@
             <path d="M12 3v12m-6-6 6 6 6-6M4 21h16" />
           </svg>
           <span>Crouch</span>
+        </button>
+        <button
+          id="sound"
+          title="Enable sound"
+          aria-label="Sound"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3z" />
+            <path class="waves" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14" />
+            <path class="cross" d="m16 10 5 5m0-5-5 5" />
+          </svg>
         </button>
       </div>
     </div>
