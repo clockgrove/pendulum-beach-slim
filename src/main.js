@@ -35,8 +35,19 @@ function seedValue(text) {
 }
 
 const seed = seedValue(params.get("seed") ?? "1");
+const standingHeight = 1.65;
+const causticsCamera = {
+  x: -1.567,
+  y: standingHeight,
+  z: 8.3885,
+  yaw: -Math.PI / 2,
+  pitch: -1.25,
+  scale: 1.5,
+  crouched: true,
+};
 const shoreStudies = new Map([
   ["barnacles", colonyCamera],
+  ["caustics", causticsCamera],
   ["dry-sand-ripples", dryCamera],
   ["shore-detail", detailCamera],
   ["wet-rocks", wetCamera],
@@ -68,7 +79,7 @@ const preset = study?.preset ?? 0;
 const x = study?.x ?? 0;
 const camera = shoreCamera ?? {
   x,
-  y: bedHeight(x, 0) + (study?.height ?? 1.65),
+  y: bedHeight(x, 0) + (study?.height ?? standingHeight),
   z: 0,
   yaw: study?.yaw ?? 0,
   pitch: study?.pitch ?? -0.1,
@@ -86,6 +97,14 @@ const weather = {
 let dirty = true;
 let running = true;
 window.beachReady = false;
+
+function setCrouched(low) {
+  pose.y = low ? Math.max(0, bedHeight(pose.x, pose.z)) + 0.24 : camera.y;
+  crouch.setAttribute("aria-pressed", String(low));
+  crouch.querySelector("span").textContent = low ? "Stand" : "Crouch";
+  dirty = true;
+}
+if (camera.crouched) setCrouched(true);
 
 function bindWeather(redraw) {
   const sun = document.querySelector("#sun");
@@ -163,13 +182,7 @@ function bindCamera() {
     };
   }
 
-  crouch.onclick = () => {
-    const low = pose.y === camera.y;
-    pose.y = low ? Math.max(0, bedHeight(pose.x, pose.z)) + 0.24 : camera.y;
-    crouch.setAttribute("aria-pressed", String(low));
-    crouch.querySelector("span").textContent = low ? "Stand" : "Crouch";
-    dirty = true;
-  };
+  crouch.onclick = () => setCrouched(pose.y === camera.y);
 
   window.onkeydown = (event) => {
     if (
