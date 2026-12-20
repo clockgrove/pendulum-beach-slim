@@ -42,6 +42,7 @@ env:
   PENDULUM_TIME_ZONE: America/Los_Angeles # the IANA zone visible times are written in (America/Los_Angeles); empty: the machine's own in local mode, UTC on Actions and in the cloud sandbox
   PENDULUM_ROUTE: local # every Objective runs on a local serve, and no event starts this workflow (docs/INSTALL.md, Where Pendulum runs); re-run setup to change
   PENDULUM_EFFORT: high
+  PENDULUM_PROJECT: PVT_kwDOEvXlbc4BwfiZ # the Pendulum project board (setup --apply project)
   PENDULUM_SUBAGENT_EFFORT: high
   PENDULUM_REVIEWER_EFFORT: high
   PENDULUM_REBASE_EFFORT: high
