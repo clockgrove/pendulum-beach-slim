@@ -42,7 +42,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
   let across = (f32(id.x) - 256.0) * 0.005;
   let down = -normalize(sun.xz);
   let p = boulders[6].center.xz + down * distanceAlong + vec2f(-down.y, down.x) * across;
-  lightSamples[id.y * 512u + id.x] = rockLight(vec3f(p.x, bedHeight(p), p.y), 0.001);
+  lightSamples[id.y * 512u + id.x] = rockLight(vec3f(p.x, bedHeight(p), p.y), 0.001, 1.0);
 }
 `;
 

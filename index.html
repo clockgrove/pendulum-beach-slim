@@ -16,7 +16,7 @@
     <canvas
       id="beach"
       tabindex="0"
-      aria-label="Malibu beach at golden hour"
+      aria-label="Malibu beach"
       aria-describedby="instructions"
     ></canvas>
     <p id="instructions" class="sr-only">
@@ -25,6 +25,45 @@
     </p>
     <p id="status" role="status">Opening the beach…</p>
     <div id="controls" hidden>
+      <div id="weather" class="glass" role="group" aria-label="Weather">
+        <label class="slider">
+          <span>Sun</span>
+          <span id="sunlight"></span>
+          <input
+            id="sun"
+            aria-label="Sun height"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+          />
+        </label>
+        <label>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 19a5 5 0 0 1-.5-10 6.5 6.5 0 0 1 12.7 1A4.5 4.5 0 1 1 18 19Z" />
+          </svg>
+          <select id="clouds" aria-label="Clouds">
+            <option value="clear">Clear</option>
+            <option value="scattered">Scattered</option>
+            <option value="overcast">Overcast</option>
+          </select>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m7 10 5 5 5-5" />
+          </svg>
+        </label>
+        <label class="slider">
+          <span>Wind</span>
+          <span id="speed"></span>
+          <input
+            id="wind"
+            aria-label="Wind speed"
+            type="range"
+            min="0"
+            max="30"
+            step="0.1"
+          />
+        </label>
+      </div>
       <div class="glass performance">
         <label title="Render quality">
           <span class="light"></span>

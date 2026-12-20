@@ -84,7 +84,7 @@ fn visit(s: ptr<function, Scatter>, item: Item, p: vec2f, eye: vec3f, light: vec
   }
 }
 
-fn shingleColor(s: Scatter, eye: vec3f, pixel: f32) -> vec3f {
+fn shingleColor(s: Scatter, eye: vec3f, pixel: f32, direct: f32) -> vec3f {
   let item = s.item;
   let q = s.surface;
   let uv = q.xz * item.radii.xz + item.center.xz;
@@ -121,17 +121,17 @@ fn shingleColor(s: Scatter, eye: vec3f, pixel: f32) -> vec3f {
   let u = item.axis;
   let world = u * n.x + vec2f(-u.y, u.x) * n.z;
   let normal = normalize(vec3f(world.x - bedHeight(vec2f(n.y, 0)), n.y, world.y));
-  let direct = max(0.0, dot(normal, sun));
-  let gloss = pow(max(dot(normal, normalize(sun + eye)), 0.0), 48.0);
+  let diffuse = direct * max(0.0, dot(normal, sun));
+  let gloss = direct * pow(max(dot(normal, normalize(sun + eye)), 0.0), 48.0);
   let ambient = select(vec3f(0.88, 0.868, 0.93), vec3f(0.841, 0.845, 0.92), item.kind != stone);
   let contact = smoothstep(0.24, 0.64, q.y);
-  return (pigment * (ambient + 0.535 * direct * gold) + 0.32 * gloss * gold)
+  return (pigment * (ambient + 0.535 * diffuse * gold) + 0.32 * gloss * gold)
        * (0.50 + 0.50 * contact);
 }
 
 // Broken fragments between the larger stones, with a lit edge and a
 // recessed dark joint. Jitter both their centres and their widths.
-fn chips(p: vec2f, pixel: f32) -> vec3f {
+fn chips(p: vec2f, pixel: f32, direct: f32) -> vec3f {
   let cell = vec2i(floor(p * 64.0));
   var nearest = 1.0;
   var tint = 0.0;
@@ -151,10 +151,10 @@ fn chips(p: vec2f, pixel: f32) -> vec3f {
   let grit = noise(p * 1140.0, pixel * 1140.0);
   let chip = mix(vec3f(0.17, 0.15, 0.16), vec3f(0.79, 0.60, 0.44), tint * tint * tint);
   let edge = 1.0 - smoothstep(0.74, 1.0, nearest);
-  return mix(vec3f(0.104, 0.077, 0.069), chip * (0.82 + face), edge) + vec3f(0.15 * grit);
+  return mix(vec3f(0.104, 0.077, 0.069), chip * (0.82 + direct * face), edge) + vec3f(0.15 * grit);
 }
 
-fn debris(bed: vec2f, ray: vec3f, footprint: f32, base: vec3f) -> vec3f {
+fn debris(bed: vec2f, ray: vec3f, footprint: f32, base: vec3f, direct: f32) -> vec3f {
   let eye = vec3f(-ray.x, bedHeight(ray.xz) - ray.y, -ray.z);
   if (bed.x < 0.31 || footprint > 0.032 || eye.y < 0.23) { return base; }
   // Distort the bed coordinates for both rays so chipped outlines also
@@ -198,11 +198,12 @@ fn debris(bed: vec2f, ray: vec3f, footprint: f32, base: vec3f) -> vec3f {
   }
   var color = base;
   if (dense > 0.0) {
-    color = mix(base, chips(p, footprint), dense);
+    color = mix(base, chips(p, footprint, direct), dense);
   }
-  color *= mix(vec3f(0.51, 0.58, 0.71), vec3f(1), s.shade) * (0.46 + 0.54 * s.contact);
+  let shade = mix(1.0, s.shade, direct);
+  color *= mix(vec3f(0.51, 0.58, 0.71), vec3f(1), shade) * (0.46 + 0.54 * s.contact);
   if (s.distance > 0.0) {
-    color = shingleColor(s, -ray, footprint);
+    color = shingleColor(s, -ray, footprint, direct);
   }
   return mix(base, color, smoothstep(0.23, 0.34, eye.y) * (1.0 - smoothstep(0.008, 0.032, footprint)));
 }

@@ -1,34 +1,13 @@
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
 import test from "node:test";
 import sharp from "sharp";
-import { openWebGPUPage } from "../smoke/webgpu-page.mjs";
+import { openScenePage } from "../smoke/webgpu-page.mjs";
 
 const width = 384;
 const height = 216;
 
 async function openSea(t) {
-  const page = await openWebGPUPage(t, {
-    baseURL: "http://127.0.0.1",
-    viewport: { width, height },
-  });
-  await page.route("**/*", (route) => {
-    const { pathname } = new URL(route.request().url());
-    const files = [
-      "/index.html",
-      "/style.css",
-      "/src/debris.js",
-      "/src/main.js",
-      "/src/rocks.js",
-      "/src/scene.js",
-      "/src/terrain.js",
-      "/src/quality.js",
-    ];
-    if (!files.includes(pathname)) return route.abort();
-    return route.fulfill({
-      path: fileURLToPath(new URL(".." + pathname, import.meta.url)),
-    });
-  });
+  const page = await openScenePage(t, { width, height });
   return async (view, wind, options = {}) => {
     const query = new URLSearchParams({ view, wind, t: 12, seed: 1, ...options });
     await page.goto("/index.html?" + query);

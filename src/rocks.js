@@ -85,7 +85,7 @@ fn stoneLocal(v: vec3f, b: Boulder) -> vec3f {
   return vec3f(dot(v.xz, b.axis), v.y, dot(v.zx, b.axis * vec2f(1, -1))) / b.radii;
 }
 
-fn rockLight(point: vec3f, footprint: f32) -> f32 {
+fn rockLight(point: vec3f, footprint: f32, direct: f32) -> f32 {
   var light = 1.0;
   for (var i = 0; i < ${rocks.length}; i++) {
     let b = boulders[i];
@@ -95,7 +95,7 @@ fn rockLight(point: vec3f, footprint: f32) -> f32 {
     let radius = min(b.radii.x, b.radii.z);
     let width = 0.006 + t * 0.018 + min(footprint, radius);
     let gap = (length(origin + t * direction) - 1.0) * radius;
-    let shadow = mix(0.55, 1.0, smoothstep(-width, width, gap));
+    let shadow = mix(1.0 - 0.45 * direct, 1.0, smoothstep(-width, width, gap));
     let contact = smoothstep(0.78, 1.23, length(origin));
     light = min(light, shadow * (0.5 + 0.5 * contact));
   }
