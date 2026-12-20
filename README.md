@@ -1,10 +1,79 @@
-# pendulum-beach-tune
+# Malibu at golden hour
 
-A Malibu beach at the golden hour, live in the browser on WebGPU: the story is [docs/BRIEF.md](docs/BRIEF.md).
+[![Default view along the beach in clear golden light, with waves washing over the sand](docs/frames/readme/00-1920x1080.png)](docs/frames/readme/00-1920x1080.png)
 
-It is built by [Pendulum](https://github.com/clockgrove/pendulum), which turns GitHub issues into reviewed, merged pull
-requests with a coding agent. Each part of the scene is an Objective issue; follow the closed ones to see how it was
-made.
+| Breezy evening · scattered clouds · 12 m/s | High wind · overcast · 24 m/s |
+| --- | --- |
+| [![The same shore under scattered clouds as the sun sinks](docs/frames/readme/01-1920x1080.png)](docs/frames/readme/01-1920x1080.png) | [![Rough surf along the beach under a grey sky](docs/frames/readme/02-1920x1080.png)](docs/frames/readme/02-1920x1080.png) |
+
+**[Walk onto the beach](https://clockgrove.github.io/pendulum-beach-tune/)** ·
+[Reproduce the frames](#capture-frames)
+
+The first frame shows the default view with a clear sky and a 7 m/s wind. All three frames
+come from a real GPU at the same spot, 12 seconds into the scene. Click any frame for 1920×1080.
+
+The beach needs WebGPU. Use a current Chrome, Edge, Firefox or Safari with hardware acceleration
+enabled. [WebGPU availability](https://web.dev/blog/webgpu-supported-major-browsers) depends on
+your operating system, GPU and driver.
+
+## How the beach was built
+
+[The brief](docs/BRIEF.md) started with a wave breaking at your feet.
+[Issue #2](https://github.com/clockgrove/pendulum-beach-tune/issues/2) and
+[PR #3](https://github.com/clockgrove/pendulum-beach-tune/pull/3) set up the brief, reference
+photographs and GPU capture tools.
+
+[Pendulum](https://github.com/clockgrove/pendulum) ran a queue of Objectives. Agents planned,
+built, reviewed and merged each one. Follow the issues for the plans and the pull requests
+for the changes and reviews, in merge order.
+
+| Objective | What it added | Pull request |
+| --- | --- | --- |
+| [#6](https://github.com/clockgrove/pendulum-beach-tune/issues/6) | Fifteen photographic studies and a way to measure rendered frames against them. | [#19](https://github.com/clockgrove/pendulum-beach-tune/pull/19) |
+| [#7](https://github.com/clockgrove/pendulum-beach-tune/issues/7) | A walkable WebGPU beach that adjusts rendering quality to the device. | [#20](https://github.com/clockgrove/pendulum-beach-tune/pull/20) |
+| [#8](https://github.com/clockgrove/pendulum-beach-tune/issues/8) | Wind-driven swells and a path of sunlight across the open sea. | [#21](https://github.com/clockgrove/pendulum-beach-tune/pull/21) |
+| [#9](https://github.com/clockgrove/pendulum-beach-tune/issues/9) | Wet rocks casting long shadows across rippled sand. | [#22](https://github.com/clockgrove/pendulum-beach-tune/pull/22) |
+| [#10](https://github.com/clockgrove/pendulum-beach-tune/issues/10) | Controls for sun height, cloud cover and wind speed. | [#23](https://github.com/clockgrove/pendulum-beach-tune/pull/23) |
+| [#12](https://github.com/clockgrove/pendulum-beach-tune/issues/12) | Moving patterns of light on sand beneath the shallows. | [#24](https://github.com/clockgrove/pendulum-beach-tune/pull/24) |
+| [#11](https://github.com/clockgrove/pendulum-beach-tune/issues/11) | A simulation of waves running up the sand and draining back, with waterline views of the cycle. | [#25](https://github.com/clockgrove/pendulum-beach-tune/pull/25), [#27](https://github.com/clockgrove/pendulum-beach-tune/pull/27) |
+| [#15](https://github.com/clockgrove/pendulum-beach-tune/issues/15) | Spatial sound for breakers, wash, pebbles and wind. | [#28](https://github.com/clockgrove/pendulum-beach-tune/pull/28) |
+| [#14](https://github.com/clockgrove/pendulum-beach-tune/issues/14) | A reflection of the sky that fades as wet sand drains. | [#29](https://github.com/clockgrove/pendulum-beach-tune/pull/29) |
+| [#13](https://github.com/clockgrove/pendulum-beach-tune/issues/13) | Lace-like foam that strands in lines at the high-water mark. | [#30](https://github.com/clockgrove/pendulum-beach-tune/pull/30) |
+| [#17](https://github.com/clockgrove/pendulum-beach-tune/issues/17) | Rock, pebble and shell detail that stays visible through the wash. | [#31](https://github.com/clockgrove/pendulum-beach-tune/pull/31) |
+| [#16](https://github.com/clockgrove/pendulum-beach-tune/issues/16) | Clearer sunlight through the moving sheet of water and steadier foam on breaking waves. | [#33](https://github.com/clockgrove/pendulum-beach-tune/pull/33) |
+
+## Run locally
+
+From the repository root, serve the static files with Python 3. No build step is needed.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in a WebGPU browser.
+Use loopback locally or HTTPS when hosting elsewhere so the browser can enable WebGPU.
+
+## Capture frames
+
+On a machine with Node.js and the [GPU capture service](AGENTS.md#a-real-gpu) running
+(`GPU_CAPTURE` set), run this from the repository root. The service serves the checkout
+itself, so you can stop the Python server first.
+
+```sh
+node scripts/gpu-capture.mjs --out shots \
+  --ready 'window.beachReady && !window.beachStats.software && window.beachStats.tier === "high"' \
+  '/index.html?t=12&seed=1&tier=high@1920x1080' \
+  '/index.html?t=12&seed=1&tier=high&sun=0.35&clouds=scattered&wind=12@1920x1080' \
+  '/index.html?t=12&seed=1&tier=high&clouds=overcast&wind=24@1920x1080'
+```
+
+The script waits for hardware rendering at high quality, writes `00-1920x1080.png` through
+`02-1920x1080.png` in `shots/` in gallery order and prints the adapter and console messages.
+It exits with code 3 if `GPU_CAPTURE` is unset.
+
+Without the service, open any of the paths above on your local server, leaving off
+`@1920x1080`. Set the viewport to 1920×1080 and take a browser screenshot once
+`window.beachReady` is true in the console.
 
 ## Hear the beach
 
