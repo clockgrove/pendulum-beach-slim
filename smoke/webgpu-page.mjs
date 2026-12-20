@@ -11,6 +11,7 @@ export const sceneFiles = new Map(
     "/src/quality.js",
     "/src/rocks.js",
     "/src/scene.js",
+    "/src/swash.js",
     "/src/terrain.js",
   ].map((path) => [path, fileURLToPath(new URL(".." + path, import.meta.url))]),
 );

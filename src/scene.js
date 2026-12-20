@@ -6,8 +6,8 @@ export const sceneShader = /* wgsl */ `
 struct View {
   frame: vec4f,  // width, height, seconds, seed
   pose: vec4f,   // yaw, pitch, eye height, distance along the strand
-  lens: vec4f,   // eye x, vertical span at unit distance, padding
-  sea: vec4f,    // wind speed, heading, study, quality tier
+  lens: vec4f,   // eye x, vertical span at unit distance, first swash cell xz
+  sea: vec4f,    // wind speed, heading, study (-1 for crouched shore), quality tier
   weather: vec4f, // dusk, cloud cover, wind displacement in metres (x, z)
 }
 
@@ -15,11 +15,16 @@ struct View {
 struct ViewUniforms {
   frame: vec4f,
   pose: vec4f,
+  swash: vec4f, // crouch flag, padding, first cell xz
   sea: vec4f,
-  weather: vec4f,
 }
 @group(0) @binding(0) var<uniform> uniforms: ViewUniforms;
 var<private> view: View;
+
+@group(0) @binding(2) var swash: texture_2d<f32>;
+@group(0) @binding(3) var swashSampler: sampler;
+@group(0) @binding(4) var swashBed: texture_2d<f32>;
+@group(0) @binding(5) var<uniform> weather: vec4f;
 
 @vertex
 fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -254,6 +259,17 @@ fn offshoreSky(ray: vec3f, pixel: f32) -> vec3f {
 }
 
 // Four travelling components per band, in metres in the wind's frame.
+const swellX = vec4f(0.3721, 0.5248, 0.8869, 1.2668);
+const swellZ = vec4f(-0.095, -0.247, -0.0133, -0.2436);
+const swellA = vec4f(0.20, 0.168, 0.113, 0.066);
+const chopX = vec4f(1.62, 2.49, 3.47, 4.12);
+const chopZ = vec4f(0.68, -1.01, 1.74, -3.21);
+const chopA = vec4f(0.028, 0.017, 0.011, 0.008);
+
+fn seaEnergy() -> f32 {
+  return 0.08 + 1.84 * view.sea.x / (view.sea.x + 7.0);
+}
+
 struct Waves {
   kx: vec4f,
   kz: vec4f,
@@ -299,19 +315,16 @@ fn seaSurface(ray: vec3f, distance: f32, pixel: f32, direct: f32) -> vec3f {
   let basis = mat2x2f(heading, vec2f(-heading.y, heading.x));
   let origin = eye().xz * basis;
   let dir = ray.xz * basis;
-  let speed = view.sea.x;
-  let energy = 0.08 + 1.84 * speed / (speed + 7.0);
+  let energy = seaEnergy();
   let stretch = 1.0 / (0.65 + 0.35 * energy);
   let grazing = max(-ray.y, 0.0001);
   let width = pixel * distance;
   let footprint = width / grazing;
 
-  let swell = waves(vec4f(0.3721, 0.5248, 0.8869, 1.2668) * stretch,
-                    vec4f(-0.095, -0.247, -0.0133, -0.2436) * stretch,
+  let swell = waves(swellX * stretch, swellZ * stretch,
                     randomPhase(0) + vec4f(2.563, 0.408, 1.438, 4.794),
-                    energy * vec4f(0.20, 0.168, 0.113, 0.066), footprint);
-  let chop = waves(vec4f(1.62, 2.49, 3.47, 4.12), vec4f(0.68, -1.01, 1.74, -3.21),
-                   randomPhase(1), energy * vec4f(0.028, 0.017, 0.011, 0.008), footprint);
+                    energy * swellA, footprint);
+  let chop = waves(chopX, chopZ, randomPhase(1), energy * chopA, footprint);
 
   // Trace the nearest face between the maximum crest and trough. At a grazing
   // angle bound the search length and let only the resolved normals survive.
@@ -453,11 +466,10 @@ fn shallowNormal(p: vec2f, footprint: f32) -> vec3f {
   return normalize(vec3f(-tilt.x, 1.0, -tilt.y));
 }
 
-// Return bed coordinates and the length of the submerged ray. The wash
-// above still water is a thin film directly on the exposed slope.
-fn bedRay(p: vec2f, ray: vec3f, normal: vec3f) -> vec3f {
+// Return bed coordinates and the length of the submerged ray.
+fn bedRay(p: vec2f, ray: vec3f, normal: vec3f, depth: f32) -> vec3f {
   let direction = refract(ray, normal, 1.0 / 1.333);
-  let path = max(0.0, -bedHeight(p)) / (bedHeight(direction.xz) - direction.y);
+  let path = depth / max(0.00001, bedHeight(direction.xz) - direction.y);
   return vec3f(p + direction.xz * path, path);
 }
 
@@ -530,26 +542,109 @@ fn submergedSand(hit: vec3f, footprint: f32, direct: f32) -> vec3f {
   return throughWater(lit, hit.z);
 }
 
-fn strand(ray: vec3f, p: vec2f, span: vec2f, pixel: f32, direct: f32) -> vec3f {
-  let t = view.frame.z;
+const cellSize = 0.2;
+
+struct Sheet {
+  flow: vec4f, // depth, velocity xz, breaking
+  elevation: f32,
+}
+
+fn sampleSheet(p: vec2f, origin: vec2f) -> Sheet {
+  let size = vec2f(textureDimensions(swash));
+  let cell = (p - origin) / cellSize;
+  let uv = (cell + 0.5) / size;
+  let margin = min(cell, size - 1.0 - cell);
+  let local = smoothstep(0.0, 10.0, min(margin.x, margin.y));
+  let bed = bedHeight(p);
+  let still = vec4f(max(0.0, -bed), 0, 0, 0);
+  let flow = mix(still, textureSampleLevel(swash, swashSampler, uv, 0), local);
+  let base = mix(bed, textureSampleLevel(swashBed, swashSampler, uv, 0).r, local);
+  return Sheet(flow, base + flow.x);
+}
+
+fn sheetAt(p: vec2f) -> Sheet {
+  return sampleSheet(p, view.lens.zw);
+}
+
+// The nearest crest can hide both a trough and a rock. Trace the local
+// patch even for rays whose still-water intersection lies beyond it.
+fn traceSheet(eye: vec3f, ray: vec3f, limit: f32) -> f32 {
+  if (eye.y > 1.3 && ray.y >= 0.0) { return -1.0; }
+  var near = max(0.0, (eye.y - 1.3) / max(0.00001, -ray.y));
+  let end = min(limit, 22.0);
+  if (near >= end) { return -1.0; }
+  let stepSize = max(0.2, (end - near) / (40.0 + 16.0 * view.sea.w));
+  for (var i = 0; i < 80; i++) {
+    var far = min(near + stepSize, end);
+    let point = eye + ray * far;
+    let sheet = sheetAt(point.xz);
+    if (sheet.flow.x > 0.001 && point.y <= sheet.elevation) {
+      for (var j = 0; j < 8; j++) {
+        let mid = (near + far) * 0.5;
+        let q = eye + ray * mid;
+        let sample = sheetAt(q.xz);
+        if (q.y <= sample.elevation && sample.flow.x > 0.001) {
+          far = mid;
+        } else {
+          near = mid;
+        }
+      }
+      return far;
+    }
+    if (far >= end) { return -1.0; }
+    near = far;
+  }
+  return -1.0;
+}
+
+// Reset each short stretch of advection while its weight is zero. Long
+// backtraces with a single local velocity would pull the lace into stripes.
+fn frothAt(p: vec2f, flow: vec2f, footprint: f32) -> f32 {
+  let phase = fract(view.frame.z * 1.6);
+  let q = p - flow * ((phase - 0.5) / 1.6);
+  let r = p - flow * ((fract(phase + 0.5) - 0.5) / 1.6);
+  return mix(detail(q * 10.0, footprint * 10.0),
+             detail(r * 10.0 + 31.0, footprint * 10.0),
+             smoothstep(0.0, 0.5, abs(phase - 0.5)));
+}
+
+// Blend the material before the traced geometry flattens to still water.
+// Keep the continuation out of the solver and the ray search.
+fn coastBlend(z: f32) -> f32 {
+  let along = z - view.lens.w;
+  let extent = (f32(textureDimensions(swash).y) - 1.0) * cellSize;
+  let band = min(4.6, 0.25 * extent);
+  return 1.0 - smoothstep(0.4 * band, band, min(along, extent - along));
+}
+
+// RMS shore-normal amplitude relative to an onshore wind. The wavelength
+// stretch cancels in the projection, just as in the solver's boundary flux.
+fn incidentFraction() -> f32 {
+  let c = cos(view.sea.y);
+  let s = sin(view.sea.y);
+  const a = swellA / sqrt(swellX * swellX + swellZ * swellZ);
+  const b = chopA / sqrt(chopX * chopX + chopZ * chopZ);
+  const onshore = dot(a * swellX, a * swellX) + dot(b * chopX, b * chopX);
+  let swell = a * max(vec4f(0), c * swellX - s * swellZ);
+  let chop = b * max(vec4f(0), c * chopX - s * chopZ);
+  return sqrt((dot(swell, swell) + dot(chop, chop)) / onshore);
+}
+
+fn pixelSize() -> f32 {
+  return max(lensScale / uniforms.frame.y, 0.73 / uniforms.frame.x);
+}
+
+fn strand(ray: vec3f, point: vec3f, span: vec2f, rock: vec4f) -> vec3f {
+  let pixel = pixelSize();
+  let p = point.xz;
   let footprint = max(span.x, span.y);
+  let direct = sunlight(p, point.y, footprint);
   let coast = detail(vec2f(0.42, p.y * 0.057), span.y * 0.057);
-  let along = abs(p.y - view.pose.w);
-  let x = p.x - 1.4 * coast + 0.00044 * along * along / (1.0 + 0.0016 * along);
-  let wash = sin(0.83 * t - 0.47 * p.y + coast * 2.0);
-  let edge = -0.26 + wash * 0.47 + 0.24 * noise(vec2f(p.y * 1.52, t * 0.4), 1.52 * span.y);
-  let foamUV = p - vec2f(wash * 0.24, 0.034 * t);
-  let froth = detail(foamUV * 6.6, 6.6 * footprint);
-  let depth = edge - x + froth * 0.10;
-  let blur = span.x + span.y * 0.25;
-  let water = smoothstep(-blur, blur, depth);
-  let dry = smoothstep(1.0, 3.7, x + 0.34 * froth + 0.36 * coast);
-  // A second, coarser set of capillaries stays resolved at grazing angles.
-  let scales = vec2f(0.92, 1.68);
-  let riffles = detail(p * scales - vec2f(0.34 * t, 0.09 * t), span.x * 0.48 + span.y * 0.73);
+  let grain = detail(p * 6.6, 6.6 * footprint);
+  let dry = smoothstep(1.0, 3.7, p.x + 0.34 * grain - 1.04 * coast);
   let dunes = detail(p * vec2f(0.72, 0.27), span.x * 0.72 + span.y * 0.27);
   let ground = sand(p, footprint, dry) + vec3f(0.124, 0.10, 0.082) * dunes * dry;
-  let bed = debris(p, ray, footprint, ground, direct);
+  let bed = select(debris(p, ray, footprint, ground, direct), rock.rgb, rock.w >= 0.0);
   let mirror = vec3f(ray.x, -ray.y, ray.z);
   let diffuse = vec3f(0.416, 0.472, 0.51);
   let reflected = mix(diffuse, atmosphere(mirror), direct);
@@ -564,43 +659,98 @@ fn strand(ray: vec3f, p: vec2f, span: vec2f, pixel: f32, direct: f32) -> vec3f {
   let azimuth = length(normalize(ray.xz + vec2f(0.000001)) - normalize(sun.xz));
   color += direct * gold * wet * exp(-24.0 * azimuth - 9.0 * abs(mirror.y - sun.y));
 
-  let receiver = vec3f(p.x, max(0.0, bedHeight(p)), p.y);
-  let light = rockLight(receiver, footprint, direct);
+  let light = rockLight(point, footprint, direct);
   color *= light;
-  if (depth > -blur - 0.08) {
-    // Projected ripples stretch into short horizontal lines towards the horizon.
-    let chop = detail(p * vec2f(2.7, 5.8) - t * vec2f(0.91, 0.74), 4.0 * footprint);
-    let swell = detail(p * vec2f(0.46, 0.21) - vec2f(0.41 * t, 0.0), 0.46 * footprint);
-    let wave = x * 1.48 + swell * 1.48 + chop * 0.32 - t * 1.28 + p.y * 0.10 + riffles * 0.48;
-    let crest = (1.0 - smoothstep(0.07, 0.80 + blur, abs(sin(wave * 0.5))))
-              * (1.0 - smoothstep(0.4, 2.8, blur));
-    let normal = shallowNormal(p, sqrt(span.x * span.y));
-    let hit = bedRay(p, ray, normal);
+  let sheet = sheetAt(p);
+  let incident = incidentFraction();
+  let activeSurf = smoothstep(0.0, 0.1, incident);
+  let continuation = activeSurf * coastBlend(p.y);
+  var depth = sheet.flow.x;
+  var breaker = sheet.flow.w;
+  var swell = vec2f(0);
+  var shore = 0.0;
+  if (continuation > 0.0) {
+    let t = view.frame.z;
+    let along = abs(p.y - view.pose.w);
+    let bend = 0.00044 * along * along / (1.0 + 0.0016 * along);
+    let wind = incident * seaEnergy() / 1.92;
+    let tide = sin(0.83 * t - 0.47 * p.y + coast * 2.0);
+    let scallop = 0.37 * noise(vec2f(p.y * 1.52, t * 0.4), 1.52 * span.y);
+    shore = wind * (3.8 + tide * 1.45) + incident * (1.8 * coast - bend + scallop) - p.x;
+    depth = mix(depth, max(0.0, shore * 0.055), continuation);
+
+    let chop = detail(p * vec2f(1.12, 2.1) - t * vec2f(0.91, 0.74), 1.4 * footprint);
+    let broad = detail(p * vec2f(0.46, 0.21) - vec2f(0.41 * t, 0.0), 0.46 * footprint);
+    let wave = p.x * 1.48 + broad * 1.48 + chop * 0.32 - t * 1.28 + p.y * 0.10;
+    let resolved = 1.0 - smoothstep(0.4, 2.8, footprint);
+    let crest = (1.0 - smoothstep(0.07, 0.67, abs(sin(wave * 0.5)))) * resolved;
+    swell = incident * vec2f(0.11 * sin(wave) * resolved + 0.29 * chop, 0.22 * broad + 0.32 * chop);
+    breaker = mix(breaker, wind * crest * smoothstep(0.5, 2.0, shore), continuation);
+  }
+  if (depth > 0.001 || (continuation > 0.0 && shore > -0.1)) {
+    let velocity = sheet.flow.yz;
+    let dx = vec2f(cellSize * 0.5, 0);
+    let east = sheetAt(p + dx);
+    let west = sheetAt(p - dx);
+    let north = sheetAt(p + dx.yx);
+    let south = sheetAt(p - dx.yx);
+    let slope = vec2f(east.elevation - west.elevation, north.elevation - south.elevation) / cellSize;
+    let gradient = vec2f(east.flow.x - west.flow.x, north.flow.x - south.flow.x) / cellSize;
+    let froth = activeSurf * frothAt(p, velocity, footprint);
+    let ripple = capillaries(p - velocity * 0.09, footprint);
+    let speed = length(velocity);
+    let motion = max(incident * continuation, smoothstep(0.0, 0.5, speed));
+    let rough = 0.084 * motion + min(0.11, 0.041 * speed) + 0.15 * breaker;
+    let tilt = mix(slope, swell, continuation) + rough * ripple;
+    let normal = normalize(vec3f(-tilt.x, 1, -tilt.y));
+    let bounce = reflect(ray, normal);
+    let fresnel = pow(clamp(1.0 + dot(ray, normal), 0.0, 1.0), 4.0);
+    let shallows = sandLight * vec3f(0.82, 0.92, 0.96);
+    let deep = vec3f(0.105, 0.184, 0.197) + vec3f(0.05, 0.115, 0.093) * breaker;
+    let under = mix(shallows, deep, smoothstep(0.04, 0.38, depth));
+    var surface = mix(under, mix(diffuse, atmosphere(bounce), direct), 0.34 + 0.51 * fresnel);
+    surface += direct * vec3f(1.0, 0.85, 0.59) * exp(-125.0 * length(bounce - sun));
+
+    let rippleNormal = shallowNormal(p, sqrt(span.x * span.y));
+    let facet = normalize(rippleNormal - rippleNormal.y * vec3f(tilt.x, 0, tilt.y));
+    let hit = bedRay(p, ray, facet, depth);
     var bottom = sandLight * light;
-    if (hit.z > 0.0) {
-      bottom = submergedSand(hit, footprint + pixel * hit.z, direct);
+    if (rock.w >= 0.0) {
+      // A grazing camera ray can run much farther than the refracted ray.
+      let path = clamp(rock.w - length(point - eye()), 0.0, hit.z);
+      bottom = throughWater(bottom, path);
+    } else if (depth > 0.04) {
+      let submerged = submergedSand(hit, footprint + pixel * hit.z, direct);
+      bottom = mix(bottom, submerged, smoothstep(0.04, 0.08, depth));
     }
-    let reflection = waterReflection(ray, normal, pixel);
+    let reflection = waterReflection(ray, facet, pixel);
     // At low angles a pixel spans many facets. Average the sky across
     // them, keeping broken glints on the longer, still visible waves.
-    let rough = smoothstep(0.011, 0.052, footprint);
+    let unresolved = smoothstep(0.011, 0.052, footprint);
     let road = exp(-pow(azimuth / (0.042 + 0.37 * abs(ray.y)), 2.0));
-    let flash = smoothstep(0.17, 0.44, chop + riffles + 0.38 * swell);
+    let flash = smoothstep(0.17, 0.44, tilt.x + ripple.y + 0.38 * swell.y);
     let haze = reflected * vec3f(0.71, 0.68, 0.81) + direct * road * (0.11 + 1.1 * flash) * gold;
-    let sky = mix(mix(diffuse, reflection.rgb, direct), haze, rough);
-    let fresnel = clamp(reflection.a + rough * (0.24 * riffles + 0.15 * swell), 0.0, 1.0);
-    let surface = mix(bottom, sky * light, fresnel);
-    color = mix(color, surface, water);
+    let sky = mix(mix(diffuse, reflection.rgb, direct), haze, unresolved);
+    let facetFresnel = clamp(reflection.a + unresolved * (0.24 * ripple.y + 0.15 * swell.y), 0.0, 1.0);
+    // Breaking water obscures the refracted bed and reflects the larger sheet.
+    let clear = mix(bottom, sky * light, facetFresnel);
+    surface = mix(clear, surface * light, smoothstep(0.0, 1.0, breaker));
 
-    let lace = froth + riffles * 0.53 + noise(foamUV * 42.0, 42.0 * footprint) * 0.42;
-    let rim = 1.0 - smoothstep(0.007, 0.04 + blur, abs(depth));
-    let rafts = 0.91 * exp(-3.5 * abs(depth)) + 0.52 * exp(-0.8 * abs(depth));
-    let breaker = crest * smoothstep(0.6, 2.0, -x) * (1.0 - smoothstep(8.0, 25.0, -x));
-    let bubbles = smoothstep(0.47, 0.85, lace + rafts * 0.60 + breaker * 0.68 + swell * 0.48);
-    let breaking = smoothstep(0.26, 0.89, max(rafts, breaker));
-    let foam = max(rim * 0.92, water * bubbles * breaking) * (1.0 - smoothstep(0.12, 1.2, blur));
-    let white = mix(vec3f(0.69, 0.68, 0.65), vec3f(0.99, 0.86, 0.69), 0.47 + lace * 0.67);
-    color = mix(color, mix(vec3f(0.59, 0.62, 0.65), white, direct) * light, foam);
+    // Approximate distance to the advancing or receding wet/dry contour.
+    let contour = (sheet.flow.x - 0.004) / max(0.045, length(gradient));
+    let edge = mix(contour, shore, continuation) + 0.057 * froth;
+    let blur = min(0.05, footprint);
+    let water = smoothstep(-0.006 - blur, 0.006 + blur, edge);
+    let rim = 1.0 - smoothstep(0.011, 0.036 + blur, edge);
+    let runoff = smoothstep(0.27, 0.85, length(slope)) * smoothstep(0.25, 1.1, speed);
+    let lace = froth + 0.32 * ripple.y + noise(p * 95.0, footprint * 95.0) * 0.24;
+    let rafts = exp(-3.5 * max(0.0, edge));
+    let bubbles = smoothstep(0.32, 0.59, lace + rafts * 0.69 + breaker * 0.86 + runoff * 0.54);
+    let breaking = smoothstep(0.26, 0.89, max(rafts, max(breaker, runoff)));
+    let foam = activeSurf * max(rim, bubbles * breaking) * (1.0 - smoothstep(0.3, 1.5, footprint));
+    let white = vec3f(0.84, 0.86, 0.92) + 0.16 * lace + 0.11 * dot(normal, sun);
+    surface = mix(surface, mix(vec3f(0.59, 0.62, 0.65), white, direct) * light, foam);
+    color = mix(color, surface, water);
 
     // A broad reflection of the sunset surrounds the narrow specular streak.
     // At grazing angles the longer path through haze scatters more blue away.
@@ -610,23 +760,27 @@ fn strand(ray: vec3f, p: vec2f, span: vec2f, pixel: f32, direct: f32) -> vec3f {
                 * (1.0 - smoothstep(0.35, 0.84, -ray.y));
     let sunset = color * tint + vec3f(0.14, 0.014, 0.01);
     let warm = vec3f(0.10, 0.0, 0.0) - color * vec3f(0.0, 0.15, 0.055);
-    color = mix(color, mix(color, sunset, glancing) + backlit * warm, direct * glow * max(water, foam) * light);
+    color = mix(color, mix(color, sunset, glancing) + backlit * warm, direct * glow * water * light);
   }
   // Carry the offshore haze across the breaking waves under scattered clouds.
-  let hazeRate = select(0.0022, mix(0.0022, 0.018, smoothstep(0.0, 2.8, -x)), view.weather.y == 1.0);
+  let hazeRate = select(0.0022, mix(0.0022, 0.018, smoothstep(0.0, 2.8, -p.x)), view.weather.y == 1.0);
   let mist = 1.0 - exp(-hazeRate * length(p - eye().xz));
   let haze = mix(diffuse, atmosphere(vec3f(ray.x, 0.0, ray.z)), direct) * 0.49;
   return dusk(mix(color, haze, mist), vec3f(0.012, 0.02, 0.044));
 }
 
-fn shoreSurface(ray: vec3f, p: vec2f, span: vec2f, toSea: f32, pixel: f32, direct: f32) -> vec3f {
+fn shoreSurface(ray: vec3f, point: vec3f, span: vec2f, rock: vec4f, toSea: f32, pixel: f32) -> vec3f {
   var color: vec3f;
   // In calm air the band of breaking waves contracts toward shore.
-  let surf = smoothstep(8.0, 16.0, -p.x);
+  let p = point.xz;
+  let zone = mix(vec2f(8.0, 16.0), vec2f(0.6, 7.0), coastBlend(p.y));
+  let surf = smoothstep(zone.x, zone.y, -p.x);
   let calm = smoothstep(2.0, 6.0, -p.x);
-  let offshore = mix(calm, surf, smoothstep(0.0, 7.0, view.sea.x));
-  if (offshore < 1.0) { color = strand(ray, p, span, pixel, direct); }
+  let offshore = mix(calm, surf, smoothstep(0.0, 7.0, view.sea.x))
+               * smoothstep(0.0, 0.03, -ray.y);
+  if (offshore < 1.0) { color = strand(ray, point, span, rock); }
   if (offshore > 0.0) {
+    let direct = sunlight(p, point.y, max(span.x, span.y));
     color = mix(color, seaSurface(ray, toSea, pixel, direct), offshore);
   }
   return color;
@@ -645,16 +799,25 @@ fn litSky(ray: vec3f, pixel: f32) -> vec3f {
 }
 
 fn initView() {
-  view = View(uniforms.frame, uniforms.pose, vec4f(eyeX, lensScale, 0.0, 0.0),
-              uniforms.sea, uniforms.weather);
+  view = View(uniforms.frame, uniforms.pose, vec4f(eyeX, lensScale, uniforms.swash.zw),
+              uniforms.sea, weather);
   sun = lightDirection();
+}
+
+fn cameraEye() -> vec3f {
+  var eye = vec3f(eyeX, uniforms.pose.zw);
+  // Keep the crouched lens above an overtopping crest.
+  if (uniforms.sea.z == -1.0 || (uniforms.sea.z == 4.0 && uniforms.swash.x > 0.0)) {
+    eye.y = max(eye.y, sampleSheet(eye.xz, uniforms.swash.zw).elevation + 0.035);
+  }
+  return eye;
 }
 
 @fragment
 fn fragmentMain(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   initView();
   let size = view.frame.xy;
-  let pixel = max(view.lens.y / size.y, 0.73 / size.x);
+  let pixel = pixelSize();
   let uv = (pos.xy - 0.5 * size) * vec2f(pixel, -pixel);
   let yaw = view.pose.x;
   let pitch = view.pose.y;
@@ -664,10 +827,10 @@ fn fragmentMain(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let ray = normalize(right * uv.x + forward * (cos(pitch) - uv.y * sin(pitch))
                     + up * (sin(pitch) + uv.y * cos(pitch)));
 
-  // The visible surface is the higher of the sloping bed and sea level.
   // Compute footprints before branching so derivatives see the entire quad.
-  let shore = view.sea.z == 0.0 || view.sea.z == 4.0;
-  let eye = vec3f(view.lens.x, view.pose.zw);
+  let shore = view.sea.z <= 0.0 || view.sea.z == 4.0;
+  let eye = cameraEye();
+  view.pose.z = eye.y;
   let down = bedHeight(ray.xz) - ray.y;
   let toBed = (eye.y - bedHeight(eye.xz)) / max(0.000001, down);
   let toSea = eye.y / max(0.000001, -ray.y);
@@ -684,25 +847,30 @@ fn fragmentMain(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     }
     color = cloudLayer(ray, pixel, color);
   } else {
-    let hit = rockHit(eye, ray, limit, pixel);
-    color = hit.rgb;
-    if (hit.w < 0.0) {
-      if (down > 0.0 || ray.y < 0.0) {
-        let direct = sunlight(p, max(0.0, bedHeight(p)), max(span.x, span.y));
-        color = shoreSurface(ray, p, span, toSea, pixel, direct);
+    let water = traceSheet(eye, ray, toBed);
+    let hit = rockHit(eye, ray, toBed, pixel);
+    // A trough may expose sand seaward of the still-water line.
+    let fallback = select(limit, toBed, limit < 22.0);
+    let distance = select(fallback, water, water >= 0.0);
+    let point = eye + distance * ray;
+    if (hit.w < 0.0 || hit.w >= distance) {
+      if (water >= 0.0 || down > 0.0 || ray.y < 0.0) {
+        let width = pixel * distance / max(0.08, abs(ray.y));
+        let area = select(span, mix(vec2f(width), span, coastBlend(point.z)), water >= 0.0);
+        color = shoreSurface(ray, point, area, hit, toSea, pixel);
       } else {
         color = litSky(ray, pixel);
       }
       color = cloudLayer(ray, pixel, color);
-      let distant = smoothstep(21.0, 42.0, limit);
+      let distant = smoothstep(21.0, 42.0, distance);
       if (distant > 0.0) {
         color = mix(color, headlands(ray, pixel, color), distant);
       }
     } else {
-      let point = eye + ray * hit.w;
-      let direct = sunlight(point.xz, point.y, pixel * hit.w);
+      let rock = eye + ray * hit.w;
+      let direct = sunlight(rock.xz, rock.y, pixel * hit.w);
       let shade = hit.g * vec3f(0.66, 0.75, 0.8);
-      color = dusk(mix(shade, color, direct), vec3f(0.01, 0.018, 0.033));
+      color = dusk(mix(shade, hit.rgb, direct), vec3f(0.01, 0.018, 0.033));
     }
   }
   let dither = (hash(vec2i(pos.xy)) - 0.5) / 255.0;

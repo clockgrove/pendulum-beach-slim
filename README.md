@@ -52,6 +52,22 @@ cost of 20 draws of the whole view including the sky. The page uses GPU render-p
 when available. The `queue-completed` fallback includes CPU submission through GPU completion of the
 batch. Both exclude screenshot time. Wait for `window.beachReady` before capturing the result.
 
+## Swash
+
+The shallow-water grid follows you along the beach. Press C to crouch and W or S to walk.
+It warms up for nine seconds before the opening frame. The sea and sheet follow elapsed
+time, including time spent in a hidden tab. Camera movement uses at most 100 ms per frame.
+At a fixed viewpoint, frozen shots replay from startup through `t=12`. Later shots replay
+the preceding 21 seconds.
+
+For sound, read `window.beachSwash` synchronously once the scene is ready. The object and
+arrays are reused each frame. Copy values you need to keep. Cell `i = row * width + column`
+is centred at `(x + column * spacing, z + row * spacing)` in world metres. The origin
+moves as you walk. Starting at `4 * i`, `data` gives water depth in metres, X and Z
+velocities in m/s and breaking intensity from 0 to 1. Both `data` and `bed` are
+Float32Arrays. `bed[i]` is elevation above still water in metres, including rock tops.
+`inflow` is cumulative net volume in cubic metres through the moving grid boundary.
+
 ## License
 
 Code: MIT ([LICENSE](LICENSE)). Third-party assets and libraries: [CREDITS.md](CREDITS.md). Reference photographs:
