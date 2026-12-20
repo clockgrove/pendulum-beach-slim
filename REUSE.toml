@@ -7,7 +7,7 @@ SPDX-FileCopyrightText = "2026 Clockgrove"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "reference/*.jpg"
+path = ["reference/*.jpg", "docs/swash-comparison.png"]
 precedence = "override"
 SPDX-FileCopyrightText = "The photographers named in reference/SOURCES.md"
 SPDX-License-Identifier = "LicenseRef-reference-photos"

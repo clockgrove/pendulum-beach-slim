@@ -1,0 +1,11 @@
+{
+  "name": "beach-tune-serve",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
+  }
+}

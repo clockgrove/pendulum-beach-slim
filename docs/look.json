@@ -1,0 +1,325 @@
+{
+  "barnacles": {
+    "reference": "barnacles.jpg", "owner": "Intertidal rock",
+    "width": 1280, "height": 845,
+    "regions": {
+      "colony": [105, 550, 210, 190],
+      "stone": [330, 442, 42, 42],
+      "weed": [501, 75, 66, 68],
+      "upperCup": [287, 518, 70, 15]
+    },
+    "colours": [
+      {"region": "colony", "target": [142, 133, 113], "tolerance": 12},
+      {"region": "stone", "target": [114, 116, 102], "tolerance": 12},
+      {"region": "weed", "target": [57, 62, 40], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "colony", "denominator": "stone", "target": 1.66, "tolerance": 0.33}
+    ],
+    "scales": [
+      {"name": "barnacle lid", "region": "upperCup", "axis": "x", "tone": "dark", "threshold": 0.45, "minWidth": 10, "metric": "width", "target": 26.5, "tolerance": 7}
+    ]
+  },
+  "caustics": {
+    "reference": "caustics.jpg", "owner": "Shallow water lighting",
+    "width": 1280, "height": 960,
+    "regions": {
+      "focus": [101, 79, 4, 6],
+      "sand": [150, 72, 20, 18],
+      "net": [25, 40, 615, 255]
+    },
+    "colours": [
+      {"region": "focus", "target": [239, 219, 173], "tolerance": 12},
+      {"region": "sand", "target": [128, 112, 78], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "focus", "denominator": "sand", "target": 4.17, "tolerance": 0.83}
+    ],
+    "scales": [
+      {"name": "caustic cell", "region": "net", "axis": "x", "tone": "light", "threshold": 0.56, "minWidth": 2, "metric": "spacing", "target": 92, "tolerance": 23}
+    ]
+  },
+  "cloud-shadows": {
+    "reference": "cloud-shadows.jpg", "owner": "Cloud shadows on water",
+    "width": 1280, "height": 711,
+    "regions": {
+      "sunlit": [480, 502, 60, 110],
+      "shadow": [825, 518, 150, 40],
+      "cloud": [808, 335, 82, 66],
+      "rightPatch": [800, 395, 170, 265]
+    },
+    "colours": [
+      {"region": "sunlit", "target": [234, 215, 181], "tolerance": 12},
+      {"region": "shadow", "target": [84, 98, 120], "tolerance": 12},
+      {"region": "cloud", "target": [174, 170, 165], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "sunlit", "denominator": "shadow", "target": 5.84, "tolerance": 1.17}
+    ],
+    "scales": [
+      {"name": "cloud shadow", "region": "rightPatch", "axis": "y", "tone": "dark", "threshold": 0.19, "minWidth": 28, "metric": "width", "target": 90, "tolerance": 23}
+    ]
+  },
+  "dry-sand-ripples": {
+    "reference": "dry-sand-ripples.jpg", "owner": "Dry sand",
+    "width": 1280, "height": 775,
+    "regions": {
+      "sunny": [630, 250, 25, 28],
+      "lee": [690, 256, 10, 16],
+      "rakes": [320, 210, 840, 88]
+    },
+    "colours": [
+      {"region": "sunny", "target": [155, 122, 83], "tolerance": 12},
+      {"region": "lee", "target": [122, 99, 77], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "sunny", "denominator": "lee", "target": 1.57, "tolerance": 0.31}
+    ],
+    "scales": [
+      {"name": "ripple", "region": "rakes", "axis": "x", "tone": "dark", "threshold": 0.145, "minWidth": 8, "metric": "spacing", "target": 101.5, "tolerance": 25}
+    ]
+  },
+  "golden-swell": {
+    "reference": "golden-swell.jpg", "owner": "Open sea swell",
+    "width": 1280, "height": 791,
+    "regions": {
+      "crest": [630, 396, 62, 15],
+      "deep": [926, 430, 77, 11],
+      "gold": [17, 470, 103, 45],
+      "swell": [620, 360, 112, 115]
+    },
+    "colours": [
+      {"region": "crest", "target": [32, 82, 84], "tolerance": 12},
+      {"region": "deep", "target": [16, 72, 114], "tolerance": 12},
+      {"region": "gold", "target": [176, 163, 136], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "crest", "denominator": "deep", "target": 1.12, "tolerance": 0.22},
+      {"numerator": "gold", "denominator": "crest", "target": 5.5, "tolerance": 1.1}
+    ],
+    "scales": [
+      {"name": "wave face", "region": "swell", "axis": "y", "tone": "dark", "threshold": 0.14, "minWidth": 16, "metric": "width", "target": 38, "tolerance": 10}
+    ]
+  },
+  "open-sea-glitter": {
+    "reference": "open-sea-glitter.jpg", "owner": "Water reflections",
+    "width": 1280, "height": 853,
+    "regions": {
+      "glitter": [588, 290, 104, 97],
+      "sea": [244, 302, 153, 88],
+      "sun": [637, 136, 19, 16],
+      "path": [462, 285, 345, 102]
+    },
+    "colours": [
+      {"region": "glitter", "target": [116, 77, 43], "tolerance": 12},
+      {"region": "sea", "target": [49, 41, 40], "tolerance": 12},
+      {"region": "sun", "target": [252, 252, 252], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "glitter", "denominator": "sea", "target": 5.34, "tolerance": 1.07}
+    ],
+    "scales": [
+      {"name": "sparkle", "region": "path", "axis": "x", "tone": "light", "threshold": 0.48, "minWidth": 2, "metric": "width", "target": 3, "tolerance": 1}
+    ]
+  },
+  "overcast": {
+    "reference": "overcast.jpg", "owner": "Overcast lighting",
+    "width": 1280, "height": 852,
+    "regions": {
+      "sky": [140, 405, 120, 30],
+      "sea": [140, 458, 120, 28],
+      "sand": [420, 523, 260, 89],
+      "ceiling": [90, 58, 980, 110]
+    },
+    "colours": [
+      {"region": "sky", "target": [108, 118, 122], "tolerance": 12},
+      {"region": "sea", "target": [69, 83, 88], "tolerance": 12},
+      {"region": "sand", "target": [107, 97, 92], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "sky", "denominator": "sea", "target": 2.2, "tolerance": 0.44}
+    ],
+    "scales": [
+      {"name": "cloud break", "region": "ceiling", "axis": "x", "tone": "light", "threshold": 0.5, "minWidth": 50, "metric": "width", "target": 238, "tolerance": 60}
+    ]
+  },
+  "postcard-golden-hour": {
+    "reference": "postcard-golden-hour.jpg", "owner": "Coastal composition",
+    "width": 1280, "height": 960,
+    "regions": {
+      "highSky": [1020, 32, 178, 95],
+      "haze": [300, 457, 198, 52],
+      "sea": [52, 570, 150, 42],
+      "beach": [488, 611, 119, 25],
+      "breakers": [155, 595, 172, 116]
+    },
+    "colours": [
+      {"region": "highSky", "target": [116, 137, 167], "tolerance": 12},
+      {"region": "haze", "target": [254, 239, 192], "tolerance": 12},
+      {"region": "sea", "target": [134, 129, 126], "tolerance": 12},
+      {"region": "beach", "target": [107, 88, 81], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "haze", "denominator": "highSky", "target": 3.57, "tolerance": 0.71},
+      {"numerator": "sea", "denominator": "beach", "target": 2.11, "tolerance": 0.42}
+    ],
+    "scales": [
+      {"name": "surf line", "region": "breakers", "axis": "y", "tone": "light", "threshold": 0.31, "metric": "width", "target": 2, "tolerance": 1}
+    ]
+  },
+  "shore-detail": {
+    "reference": "shore-detail.jpg", "owner": "Shore debris",
+    "width": 1280, "height": 853,
+    "regions": {
+      "shell": [561, 386, 93, 70],
+      "pebble": [472, 450, 55, 99],
+      "orangeShell": [488, 398, 250, 24]
+    },
+    "colours": [
+      {"region": "shell", "target": [219, 183, 154], "tolerance": 12},
+      {"region": "pebble", "target": [83, 67, 68], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "shell", "denominator": "pebble", "target": 7.72, "tolerance": 1.54}
+    ],
+    "scales": [
+      {"name": "ribbed shell", "region": "orangeShell", "axis": "x", "tone": "light", "threshold": 0.11, "minWidth": 80, "metric": "width", "target": 180, "tolerance": 45}
+    ]
+  },
+  "sky-golden-hour": {
+    "reference": "sky-golden-hour.jpg", "owner": "Sun and sky",
+    "width": 1280, "height": 960,
+    "regions": {
+      "highSky": [963, 42, 220, 84],
+      "halo": [587, 426, 110, 25],
+      "sea": [151, 578, 168, 74],
+      "sun": [588, 481, 106, 12]
+    },
+    "colours": [
+      {"region": "highSky", "target": [110, 147, 162], "tolerance": 12},
+      {"region": "halo", "target": [254, 233, 167], "tolerance": 12},
+      {"region": "sea", "target": [60, 66, 66], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "halo", "denominator": "highSky", "target": 3.07, "tolerance": 0.61},
+      {"numerator": "highSky", "denominator": "sea", "target": 4.86, "tolerance": 0.97}
+    ],
+    "scales": [
+      {"name": "solar disc", "region": "sun", "axis": "x", "tone": "light", "threshold": 0.955, "minWidth": 9, "metric": "width", "target": 24, "tolerance": 6}
+    ]
+  },
+  "swash-eye": {
+    "reference": "swash-eye.jpg", "owner": "Shoreline camera",
+    "width": 1280, "height": 853,
+    "regions": {
+      "sky": [20, 297, 159, 36],
+      "wash": [121, 597, 102, 64],
+      "rock": [431, 549, 120, 43],
+      "tongue": [67, 543, 117, 88],
+      "foreground": [370, 685, 252, 155]
+    },
+    "colours": [
+      {"region": "sky", "target": [182, 125, 109], "tolerance": 12},
+      {"region": "wash", "target": [216, 149, 125], "tolerance": 12},
+      {"region": "rock", "target": [15, 13, 11], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "sky", "denominator": "wash", "target": 0.66, "tolerance": 0.13}
+    ],
+    "scales": [
+      {"name": "swash line", "region": "tongue", "axis": "y", "tone": "dark", "threshold": 0.095, "minWidth": 3, "metric": "width", "target": 4, "tolerance": 1},
+      {"name": "surface ripple", "region": "foreground", "axis": "y", "tone": "dark", "threshold": 0.12, "minWidth": 2, "metric": "spacing", "target": 11, "tolerance": 3}
+    ]
+  },
+  "swash-foam": {
+    "reference": "swash-foam.jpg", "owner": "Swash and foam",
+    "width": 1280, "height": 853,
+    "regions": {
+      "foam": [498, 514, 82, 52],
+      "water": [155, 187, 150, 63],
+      "sand": [747, 699, 189, 89],
+      "lace": [102, 369, 373, 189],
+      "edge": [622, 568, 64, 57]
+    },
+    "colours": [
+      {"region": "foam", "target": [207, 212, 228], "tolerance": 12},
+      {"region": "water", "target": [106, 105, 99], "tolerance": 12},
+      {"region": "sand", "target": [146, 131, 120], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "foam", "denominator": "water", "target": 4.67, "tolerance": 0.93},
+      {"numerator": "foam", "denominator": "sand", "target": 2.78, "tolerance": 0.56}
+    ],
+    "scales": [
+      {"name": "foam opening", "region": "lace", "axis": "x", "tone": "dark", "threshold": 0.4, "minWidth": 5, "metric": "width", "target": 12, "tolerance": 3},
+      {"name": "swash rim", "region": "edge", "axis": "y", "tone": "light", "threshold": 0.55, "minWidth": 6, "metric": "width", "target": 14, "tolerance": 4}
+    ]
+  },
+  "wet-rocks": {
+    "reference": "wet-rocks.jpg", "owner": "Waterline rocks",
+    "width": 1280, "height": 853,
+    "regions": {
+      "rock": [977, 604, 170, 88],
+      "wash": [524, 635, 80, 47],
+      "sea": [418, 455, 130, 74],
+      "outcrop": [1132, 481, 127, 9]
+    },
+    "colours": [
+      {"region": "rock", "target": [29, 24, 17], "tolerance": 12},
+      {"region": "wash", "target": [120, 90, 74], "tolerance": 12},
+      {"region": "sea", "target": [181, 125, 91], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "wash", "denominator": "rock", "target": 11.51, "tolerance": 2.3}
+    ],
+    "scales": [
+      {"name": "rock crown", "region": "outcrop", "axis": "x", "tone": "dark", "threshold": 0.04, "minWidth": 15, "metric": "width", "target": 69, "tolerance": 17}
+    ]
+  },
+  "wet-sand-sheen": {
+    "reference": "wet-sand-sheen.jpg", "owner": "Draining sand",
+    "width": 1280, "height": 1280,
+    "regions": {
+      "cloud": [894, 710, 66, 60],
+      "sky": [735, 704, 57, 58],
+      "matte": [131, 1094, 194, 92],
+      "mirror": [790, 696, 280, 55]
+    },
+    "colours": [
+      {"region": "cloud", "target": [192, 168, 138], "tolerance": 12},
+      {"region": "sky", "target": [139, 133, 129], "tolerance": 12},
+      {"region": "matte", "target": [93, 78, 69], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "cloud", "denominator": "sky", "target": 1.68, "tolerance": 0.34},
+      {"numerator": "sky", "denominator": "matte", "target": 3.02, "tolerance": 0.6}
+    ],
+    "scales": [
+      {"name": "cloud reflection streak", "region": "mirror", "axis": "x", "tone": "light", "threshold": 0.38, "minWidth": 12, "metric": "width", "target": 19, "tolerance": 5}
+    ]
+  },
+  "windy-sea": {
+    "reference": "windy-sea.jpg", "owner": "Wind-driven surf",
+    "width": 1280, "height": 830,
+    "regions": {
+      "spray": [1070, 140, 79, 40],
+      "crest": [996, 218, 85, 34],
+      "trough": [1080, 305, 47, 39],
+      "whitewater": [763, 388, 138, 36],
+      "breaker": [1000, 105, 142, 340]
+    },
+    "colours": [
+      {"region": "spray", "target": [113, 142, 169], "tolerance": 12},
+      {"region": "crest", "target": [49, 105, 113], "tolerance": 12},
+      {"region": "trough", "target": [9, 47, 61], "tolerance": 12},
+      {"region": "whitewater", "target": [198, 202, 203], "tolerance": 12}
+    ],
+    "ratios": [
+      {"numerator": "spray", "denominator": "crest", "target": 2.14, "tolerance": 0.43},
+      {"numerator": "crest", "denominator": "trough", "target": 5.04, "tolerance": 1.01}
+    ],
+    "scales": [
+      {"name": "wave face", "region": "breaker", "axis": "y", "tone": "dark", "threshold": 0.2, "minWidth": 42, "metric": "width", "target": 155.5, "tolerance": 39}
+    ]
+  }
+}
