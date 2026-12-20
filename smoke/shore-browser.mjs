@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import test from "node:test";
-import { chromium } from "playwright";
+import { openWebGPUPage } from "./webgpu-page.mjs";
 
 async function openBeach(t) {
   const files = new Map();
@@ -28,30 +28,11 @@ async function openBeach(t) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
-  const browser = await chromium.launch({
-    args: [
-      "--enable-unsafe-webgpu",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-swiftshader",
-      "--enable-features=Vulkan",
-      "--use-vulkan=swiftshader",
-      "--disable-vulkan-surface",
-    ],
-  });
-  t.after(() => browser.close());
-  const page = await browser.newPage({
+  return openWebGPUPage(t, {
     baseURL: "http://127.0.0.1:" + server.address().port,
     viewport: { width: 320, height: 296 },
     hasTouch: true,
   });
-  page.setDefaultTimeout(15_000);
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-  t.after(() => assert.deepEqual(errors, []));
-  return page;
 }
 
 test(

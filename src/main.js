@@ -14,7 +14,15 @@ const crouch = document.querySelector("#crouch");
 const params = new URLSearchParams(location.search);
 const time = Number(params.get("t"));
 const frozen = params.has("t") && Number.isFinite(time);
+const benchmarking = frozen && params.get("bench") === "1";
 const scale = { low: 0.5, medium: 0.75, high: 1 };
+const tiers = Object.keys(scale);
+
+function numberParam(name, fallback) {
+  const text = params.get(name)?.trim();
+  const value = Number(text);
+  return text && Number.isFinite(value) ? value : fallback;
+}
 
 function seedValue(text) {
   let hash = 0;
@@ -24,7 +32,17 @@ function seedValue(text) {
 }
 
 const seed = seedValue(params.get("seed") ?? "1");
-const pose = { yaw: 0, pitch: -0.1, height: 1.65, distance: 0 };
+const wind = Math.max(0, Math.min(30, numberParam("wind", 7)));
+const direction = ((numberParam("direction", 0) % 360) * Math.PI) / 180;
+const view = params.get("view");
+const swell = view === "sea" || view === "golden-swell";
+const preset = view === "open-sea-glitter" ? 2 : swell ? 1 : 0;
+const pose = {
+  yaw: preset ? -Math.PI / 2 : 0,
+  pitch: [-0.1, -0.067, -0.162][preset],
+  height: 1.65,
+  distance: 0,
+};
 let dirty = true;
 let running = true;
 window.beachReady = false;
@@ -138,7 +156,7 @@ async function renderer(device) {
     vertex: { module, entryPoint: "vertexMain" },
     fragment: { module, entryPoint: "fragmentMain", targets: [{ format }] },
   });
-  const values = new Float32Array(8);
+  const values = new Float32Array(12);
   const buffer = device.createBuffer({
     size: values.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -147,7 +165,7 @@ async function renderer(device) {
     layout: pipeline.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer } }],
   });
-  return (seconds, tier) => {
+  return (seconds, tier, timestampWrites) => {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     const factor = Math.min(
@@ -168,10 +186,15 @@ async function renderer(device) {
       pose.pitch,
       pose.height,
       pose.distance,
+      wind,
+      direction,
+      preset,
+      tiers.indexOf(tier),
     ]);
     device.queue.writeBuffer(buffer, 0, values);
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
+      timestampWrites,
       colorAttachments: [
         {
           view: context.getCurrentTexture().createView(),
@@ -187,6 +210,76 @@ async function renderer(device) {
     device.queue.submit([encoder.finish()]);
     dirty = false;
   };
+}
+
+async function readPassTime(device, queries) {
+  const size = queries.count * BigUint64Array.BYTES_PER_ELEMENT;
+  const resolve = device.createBuffer({
+    size,
+    usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+  });
+  const readback = device.createBuffer({
+    size,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  try {
+    const encoder = device.createCommandEncoder();
+    encoder.resolveQuerySet(queries, 0, queries.count, resolve, 0);
+    encoder.copyBufferToBuffer(resolve, 0, readback, 0, size);
+    device.queue.submit([encoder.finish()]);
+    await readback.mapAsync(GPUMapMode.READ);
+    const stamps = new BigUint64Array(readback.getMappedRange());
+    let ns = 0n;
+    for (let i = 0; i < stamps.length; i += 2) {
+      if (stamps[i + 1] < stamps[i]) return 0;
+      ns += stamps[i + 1] - stamps[i];
+    }
+    return Number(ns) / 1e6;
+  } finally {
+    readback.destroy();
+    resolve.destroy();
+  }
+}
+
+async function benchmark(device, draw, tier) {
+  const samples = 20;
+  const querySet = device.features.has("timestamp-query")
+    ? device.createQuerySet({ type: "timestamp", count: samples * 2 })
+    : null;
+  try {
+    for (let i = 0; i < 4; i++) {
+      dirty = true;
+      draw(time, tier);
+    }
+    await device.queue.onSubmittedWorkDone();
+    if (!running) return;
+
+    const start = performance.now();
+    for (let i = 0; i < samples; i++) {
+      dirty = true;
+      const timestampWrites = querySet
+        ? {
+            querySet,
+            beginningOfPassWriteIndex: i * 2,
+            endOfPassWriteIndex: i * 2 + 1,
+          }
+        : undefined;
+      draw(time, tier, timestampWrites);
+    }
+    await device.queue.onSubmittedWorkDone();
+    const elapsed = performance.now() - start;
+    const gpuMs = querySet ? await readPassTime(device, querySet) : 0;
+    if (!running) return;
+    const method = gpuMs ? "timestamp-query" : "queue-completed";
+    const mean = (gpuMs || elapsed) / samples;
+    console.warn(
+      `Beach benchmark tier=${tier} size=${canvas.width}x${canvas.height} ` +
+        `samples=${samples} method=${method} mean=${mean.toFixed(3)}ms`,
+    );
+    return mean;
+  } finally {
+    querySet?.destroy();
+  }
 }
 
 function stop(error) {
@@ -205,7 +298,11 @@ async function start() {
   if (!adapter) throw new Error("No WebGPU adapter");
   const software =
     isSoftwareAdapter(adapter.info) || adapter.isFallbackAdapter === true;
-  const device = await adapter.requestDevice();
+  const requiredFeatures =
+    benchmarking && adapter.features.has("timestamp-query")
+      ? ["timestamp-query"]
+      : [];
+  const device = await adapter.requestDevice({ requiredFeatures });
   device.lost.then(stop);
   device.onuncapturederror = (event) => stop(event.error);
   const [draw, { targetMs }] = await Promise.all([
@@ -221,6 +318,17 @@ async function start() {
     for (const option of quality.options) {
       option.disabled = ["medium", "high"].includes(option.value);
     }
+  }
+
+  const tier = params.get("tier");
+  if (frozen && tiers.includes(tier)) {
+    controller.select(tier);
+    quality.value = controller.tier;
+  }
+  if (benchmarking) {
+    const mean = await benchmark(device, draw, controller.tier);
+    if (!running) return;
+    updateStats(mean);
   }
 
   const updateCamera = bindCamera();
@@ -306,7 +414,7 @@ async function start() {
     }
   }
 
-  await drawAndWait();
+  if (!benchmarking) await drawAndWait();
   if (!running) return;
   status.hidden = true;
   requestAnimationFrame(frame);
