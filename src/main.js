@@ -51,6 +51,29 @@ const shoreStudies = new Map([
   ["caustics", causticsCamera],
   ["dry-sand-ripples", dryCamera],
   ["shore-detail", detailCamera],
+  [
+    "swash-cycle",
+    {
+      x: 4.27,
+      y: bedHeight(4.27, -1.55) + standingHeight,
+      z: -1.55,
+      yaw: -0.91,
+      pitch: -0.3,
+      scale: 0.89,
+      crouched: true,
+    },
+  ],
+  [
+    "swash-foam",
+    {
+      x: 3.43,
+      y: bedHeight(3.43, -0.39) + 0.75,
+      z: -0.39,
+      yaw: -1.12,
+      pitch: -0.66,
+      scale: 0.75,
+    },
+  ],
   ["wet-rocks", wetCamera],
 ]);
 const offshore = -Math.PI / 2;

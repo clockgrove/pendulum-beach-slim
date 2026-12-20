@@ -653,7 +653,15 @@ fn strand(ray: vec3f, point: vec3f, span: vec2f, rock: vec4f) -> vec3f {
   let grit = noise(p * 17.0, min(span.x, span.y) * 13.0);
   let sandGrey = vec3f(0.438, 0.385, 0.365) + (bed.g - 0.43) * 0.78 + grit * 0.18;
   let fill = select(1.0, 0.5, view.weather.y == 1.0);
-  let ambient = select(sandGrey * vec3f(0.76, 0.83, 0.92) * fill, sandGrey, view.weather.y == 2.0);
+  // At grazing angles the wet bank reflects the grey sky. Looking down,
+  // the warmer grains show through the thin film between waves.
+  let specks = noise(p * 380.0, footprint * 380.0);
+  let grains = vec3f(0.572, 0.512, 0.467) + (bed.g - ground.g) * 0.46 + grit * 0.045 + specks * 0.16;
+  // The run-up reaches the high-water mark. Fade the damp grains over
+  // the last 37 cm of the bank, where the wind ripples are fully exposed.
+  let damp = 1.0 - smoothstep(0.95, 1.0, dry);
+  let cloudy = mix(sandGrey, grains, damp * smoothstep(0.16, 0.65, -ray.y));
+  let ambient = select(sandGrey * vec3f(0.76, 0.83, 0.92) * fill, cloudy, view.weather.y == 2.0);
   let sandLight = mix(ambient, bed, direct);
   var color = mix(sandLight, reflected, wet);
   let azimuth = length(normalize(ray.xz + vec2f(0.000001)) - normalize(sun.xz));
@@ -715,6 +723,13 @@ fn strand(ray: vec3f, point: vec3f, span: vec2f, rock: vec4f) -> vec3f {
     let facet = normalize(rippleNormal - rippleNormal.y * vec3f(tilt.x, 0, tilt.y));
     let hit = bedRay(p, ray, facet, depth);
     var bottom = sandLight * light;
+    if (view.weather.y == 2.0 && rock.w < 0.0) {
+      // Saturation darkens the sand beneath the sheet before the longer
+      // refracted path through deeper water starts filtering the light.
+      let relief = (bed.g - ground.g) * 0.38 + specks * 0.075;
+      let saturated = vec3f(0.447, 0.41, 0.36) + relief + 0.28 * dot(facet.xz, ray.xz);
+      bottom = mix(bottom, saturated * light, smoothstep(0.0, 0.027, depth));
+    }
     if (rock.w >= 0.0) {
       // A grazing camera ray can run much farther than the refracted ray.
       let path = clamp(rock.w - length(point - eye()), 0.0, hit.z);
@@ -741,15 +756,29 @@ fn strand(ray: vec3f, point: vec3f, span: vec2f, rock: vec4f) -> vec3f {
     let edge = mix(contour, shore, continuation) + 0.057 * froth;
     let blur = min(0.05, footprint);
     let water = smoothstep(-0.006 - blur, 0.006 + blur, edge);
-    let rim = 1.0 - smoothstep(0.011, 0.036 + blur, edge);
     let runoff = smoothstep(0.27, 0.85, length(slope)) * smoothstep(0.25, 1.1, speed);
-    let lace = froth + 0.32 * ripple.y + noise(p * 95.0, footprint * 95.0) * 0.24;
-    let rafts = exp(-3.5 * max(0.0, edge));
-    let bubbles = smoothstep(0.32, 0.59, lace + rafts * 0.69 + breaker * 0.86 + runoff * 0.54);
-    let breaking = smoothstep(0.26, 0.89, max(rafts, max(breaker, runoff)));
-    let foam = activeSurf * max(rim, bubbles * breaking) * (1.0 - smoothstep(0.3, 1.5, footprint));
-    let white = vec3f(0.84, 0.86, 0.92) + 0.16 * lace + 0.11 * dot(normal, sun);
-    surface = mix(surface, mix(vec3f(0.59, 0.62, 0.65), white, direct) * light, foam);
+
+    // Bubbles pile up in a narrow lip, then open into patches behind it.
+    // During backwash the tongue thins and leaves less foam on the film.
+    let pores = noise(p * 320.0, footprint * 320.0);
+    let lip = edge - 0.009 * froth - 0.004 * pores;
+    let rim = 1.0 - smoothstep(0.016, 0.027 + blur, lip);
+    let reach = mix(0.33, 1.12, smoothstep(-0.1, 0.8, velocity.x));
+
+    // Distort small cells with the same advected eddies as the moving rim.
+    let warp = vec2f(froth, ripple.y) * 0.017;
+    let cells = lightNet((p + warp - velocity * 0.09) * 31.0, footprint * 31.0);
+    let fine = detail((p + warp) * 68.0, footprint * 68.0);
+    let lace = froth * 0.72 + fine * 0.58 + cells * 0.52 + pores * 0.18;
+    let bridge = smoothstep(0.0, 0.065, edge + 0.14 * lace);
+    let trail = bridge * (1.0 - smoothstep(0.06, reach, edge));
+    let aeration = max(trail, max(breaker, runoff));
+    let bubbles = smoothstep(0.40, 0.53, lace + 0.67 * aeration);
+    let coverage = max(rim, bubbles * smoothstep(0.10, 0.32, aeration));
+    let foam = activeSurf * coverage * (1.0 - smoothstep(0.3, 1.5, footprint));
+    let white = mix(vec3f(0.826, 0.844, 0.91), vec3f(0.84, 0.86, 0.92) + 0.11 * dot(normal, sun), direct);
+    let frosted = white + 0.074 * fine + 0.13 * pores + 0.05 * cells;
+    surface = mix(surface, frosted * light, foam);
     color = mix(color, surface, water);
 
     // A broad reflection of the sunset surrounds the narrow specular streak.

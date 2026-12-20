@@ -10,6 +10,16 @@ const probe = /* wgsl */ `
 fn probe(@builtin(global_invocation_id) id: vec3u) {
   initView();
   let bare = vec4f(0, 0, 0, -1);
+  if (id.x >= 11u) {
+    // At a fixed footprint, dry ripples should keep their overcast shading
+    // from grazing incidence to a steep view beyond the swash.
+    view.weather.y = 2.0;
+    let p = vec2f(8, 0);
+    let point = vec3f(p.x, bedHeight(p), p.y);
+    let ray = normalize(select(vec3f(1, -0.1, 0), vec3f(1, -2, 0), id.x == 12u));
+    values[4u + id.x] = vec4f(strand(ray, point, vec2f(0.002), bare), 1);
+    return;
+  }
   if (id.x >= 6u) {
     // Compare the distant strand with dry sand at the same point, out of
     // texture range in x so the test sheet cannot cover it.
@@ -76,7 +86,7 @@ test("shore WGSL interpolates the solved field and traces water over a raised be
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     const weather = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM });
-    const size = 15 * 16;
+    const size = 17 * 16;
     const output = device.createBuffer({
       size,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
@@ -126,7 +136,7 @@ test("shore WGSL interpolates the solved field and traces water over a raised be
           { binding: 5, resource: { buffer: weather } },
         ],
       }));
-      pass.dispatchWorkgroups(11);
+      pass.dispatchWorkgroups(13);
       pass.end();
       encoder.copyBufferToBuffer(output, 0, readback, 0, size);
       device.queue.submit([encoder.finish()]);
@@ -160,6 +170,7 @@ test("shore WGSL interpolates the solved field and traces water over a raised be
   function difference(a, b) {
     return Math.hypot(...calm.slice(4 * a, 4 * a + 3).map((c, i) => c - calm[4 * b + i]));
   }
+  assert.equal(difference(15, 16), 0, "overcast swash grains leave dry sand unchanged");
   assert.ok(difference(5, 6) < 0.01, "covered sand is continuous across the still-water line");
   assert.ok(difference(7, 8) > 0.1, "a nearer submerged rock retains more of its colour");
   assert.ok(difference(8, 9) < 0.001, "extinction stops at the refracted bed");
