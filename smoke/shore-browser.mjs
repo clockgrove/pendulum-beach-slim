@@ -10,9 +10,12 @@ async function openBeach(t) {
   for (const path of [
     "index.html",
     "style.css",
+    "src/debris.js",
     "src/main.js",
     "src/quality.js",
+    "src/rocks.js",
     "src/scene.js",
+    "src/terrain.js",
   ]) {
     files.set("/" + path, readFileSync(new URL("../" + path, import.meta.url)));
   }

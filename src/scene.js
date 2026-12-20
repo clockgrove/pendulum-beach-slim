@@ -1,7 +1,12 @@
+import { debrisShader } from "./debris.js";
+import { rockShader } from "./rocks.js";
+import { terrainShader } from "./terrain.js";
+
 export const sceneShader = /* wgsl */ `
 struct View {
   frame: vec4f,  // width, height, seconds, seed
   pose: vec4f,   // yaw, pitch, eye height, distance along the strand
+  lens: vec4f,   // eye x, vertical span at unit distance, padding
   sea: vec4f,    // wind speed, heading, light preset, quality tier
 }
 @group(0) @binding(0) var<uniform> view: View;
@@ -65,6 +70,8 @@ fn skyLight(ray: vec3f, pixel: f32) -> vec3f {
   let cirrus = detail(cloudUV, pixel / ((h + 0.07) * (h + 0.07)));
   sky += vec3f(0.09, 0.07, 0.05) * smoothstep(0.03, 0.6, cirrus)
        * smoothstep(0.0, 0.13, h) * exp(-3.2 * h);
+  let sunset = exp(-2.4 * angle);
+  sky += sunset * vec3f(0.21, -0.07, -0.14) * (1.0 + cirrus * 0.67);
   sky += gold * 0.25 * exp(-68.0 * angle);
   sky = mix(sky, vec3f(1.0, 1.0, 0.93), 1.0 - smoothstep(0.008 - pixel, 0.008 + pixel, angle));
   return sky;
@@ -103,17 +110,9 @@ fn headlands(ray: vec3f, pixel: f32, background: vec3f) -> vec3f {
   return color;
 }
 
-fn sand(p: vec2f, footprint: f32, dry: f32) -> vec3f {
-  let drift = detail(p * vec2f(1.4, 0.81), 1.4 * footprint);
-  let grain = noise(p * 187.0, 187.0 * footprint);
-  let ripples = detail(p * vec2f(3.6, 1.7), 3.6 * footprint);
-  let phase = p.x * 55.0 + p.y * 9.0 + 11.0 * drift + 5.0 * ripples;
-  let ripple = (sin(phase) - 0.31 * sin(phase * 2.0)) * (1.0 - smoothstep(0.01, 0.055, footprint));
-  var color = mix(vec3f(0.38, 0.286, 0.235), vec3f(0.57, 0.43, 0.325), dry);
-  color += (drift * 0.124 + ripple * dry * (0.045 + ripples * 0.09) + ripples * 0.075) * vec3f(1.0, 0.83, 0.64);
-  color += vec3f(grain * 0.28 + noise(p * 47.0, 47.0 * footprint) * 0.122);
-  return color;
-}
+${terrainShader}
+${rockShader}
+${debrisShader}
 
 fn lightDirection() -> vec3f {
   if (view.sea.z == 1.0) { return normalize(vec3f(-1.0, 0.086, -0.25)); }
@@ -190,7 +189,7 @@ fn capillaries(p: vec2f, width: f32) -> vec2f {
 fn seaSurface(ray: vec3f, distance: f32, pixel: f32) -> vec3f {
   let heading = vec2f(cos(view.sea.y), sin(view.sea.y));
   let basis = mat2x2f(heading, vec2f(-heading.y, heading.x));
-  let origin = vec2f(0.0, view.pose.w) * basis;
+  let origin = vec2f(view.lens.x, view.pose.w) * basis;
   let dir = ray.xz * basis;
   let speed = view.sea.x;
   let energy = 0.08 + 1.84 * speed / (speed + 7.0);
@@ -322,7 +321,8 @@ fn strand(ray: vec3f, p: vec2f, span: vec2f, pixel: f32) -> vec3f {
   let scales = vec2f(0.92, 1.68);
   let riffles = detail(p * scales - vec2f(0.34 * t, 0.09 * t), span.x * 0.48 + span.y * 0.73);
   let dunes = detail(p * vec2f(0.72, 0.27), span.x * 0.72 + span.y * 0.27);
-  let bed = sand(p, footprint, dry) + vec3f(0.124, 0.10, 0.082) * dunes * dry;
+  let ground = sand(p, footprint, dry) + vec3f(0.124, 0.10, 0.082) * dunes * dry;
+  let bed = debris(p, ray, footprint, ground);
   let mirror = vec3f(ray.x, -ray.y, ray.z);
   let reflected = atmosphere(mirror);
   let glancing = pow(1.0 - abs(ray.y), 3.0);
@@ -360,15 +360,23 @@ fn strand(ray: vec3f, p: vec2f, span: vec2f, pixel: f32) -> vec3f {
     let foam = max(rim * 0.92, water * bubbles) * (1.0 - smoothstep(0.12, 1.2, blur));
     let white = mix(vec3f(0.69, 0.68, 0.65), vec3f(0.99, 0.86, 0.69), 0.47 + lace * 0.67);
     color = mix(color, white, foam);
+
+    // A broad reflection of the sunset surrounds the narrow specular streak.
+    // At grazing angles the longer path through haze scatters more blue away.
+    let glow = exp(-1.65 * azimuth * azimuth);
+    let tint = vec3f(1.0, 0.95, 0.88) - vec3f(0.0, 0.18, 0.22) * glancing;
+    color = mix(color, color * tint + vec3f(0.2, 0.014, 0.01), glow * max(water, foam));
   }
-  let mist = 1.0 - exp(-0.0022 * length(p - vec2f(0.0, view.pose.w)));
+  let receiver = vec3f(p.x, max(0.0, bedHeight(p)), p.y);
+  color *= rockLight(receiver, footprint);
+  let mist = 1.0 - exp(-0.0022 * length(p - vec2f(view.lens.x, view.pose.w)));
   return mix(color, atmosphere(vec3f(ray.x, 0.0, ray.z)) * 0.49, mist);
 }
 
 @fragment
 fn fragmentMain(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let size = view.frame.xy;
-  let pixel = max(0.96 / size.y, 0.73 / size.x);
+  let pixel = max(view.lens.y / size.y, 0.73 / size.x);
   let uv = (pos.xy - 0.5 * size) * vec2f(pixel, -pixel);
   let yaw = view.pose.x;
   let pitch = view.pose.y;
@@ -378,25 +386,41 @@ fn fragmentMain(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let ray = normalize(right * uv.x + forward * (cos(pitch) - uv.y * sin(pitch))
                     + up * (sin(pitch) + uv.y * cos(pitch)));
 
-  // The beach rises inland at about 3 degrees. Compute derivatives before
-  // branching at the horizon so every quad has valid texture footprints.
-  let down = select(max(ray.x * 0.055, 0.0), 0.0, view.sea.z > 0.0) - ray.y;
-  let distanceToBed = view.pose.z / max(down, 0.0001);
-  let p = ray.xz * distanceToBed + vec2f(0.0, view.pose.w);
+  // The visible surface is the higher of the sloping bed and sea level.
+  // Compute footprints before branching so derivatives see the entire quad.
+  let eye = vec3f(view.lens.x, view.pose.zw);
+  let down = bedHeight(ray.xz) - ray.y;
+  let toBed = (eye.y - bedHeight(eye.xz)) / max(0.000001, down);
+  let toSea = eye.y / max(0.000001, -ray.y);
+  let limit = min(toBed, toSea);
+  let p = eye.xz + ray.xz * limit;
   let span = max(fwidth(p), vec2f(0.00001));
   var color: vec3f;
-  if (down > 0.0) {
-    let offshore = select(smoothstep(2.0, 6.0, -p.x), 1.0, view.sea.z > 0.0);
-    if (offshore < 1.0) { color = strand(ray, p, span, pixel); }
-    if (offshore > 0.0) {
-      color = mix(color, seaSurface(ray, distanceToBed, pixel), offshore);
+  if (view.sea.z > 0.0) {
+    if (ray.y < 0.0) {
+      color = seaSurface(ray, toSea, pixel);
+    } else {
+      color = offshoreSky(ray, pixel);
     }
-  } else if (view.sea.z > 0.0) {
-    color = offshoreSky(ray, pixel);
   } else {
-    color = skyLight(ray, pixel);
+    let hit = rockHit(eye, ray, limit, pixel);
+    color = hit.rgb;
+    if (hit.w < 0.0) {
+      if (down > 0.0 || ray.y < 0.0) {
+        let offshore = smoothstep(8.0, 16.0, -p.x);
+        if (offshore < 1.0) { color = strand(ray, p, span, pixel); }
+        if (offshore > 0.0) {
+          color = mix(color, seaSurface(ray, toSea, pixel), offshore);
+        }
+      } else {
+        color = skyLight(ray, pixel);
+      }
+      let distant = smoothstep(21.0, 42.0, limit);
+      if (distant > 0.0) {
+        color = mix(color, headlands(ray, pixel, color), distant);
+      }
+    }
   }
-  if (view.sea.z == 0.0) { color = headlands(ray, pixel, color); }
   let dither = (hash(vec2i(pos.xy)) - 0.5) / 255.0;
   return vec4f(color + vec3f(dither), 1.0);
 }

@@ -17,8 +17,11 @@ async function openSea(t) {
     const files = [
       "/index.html",
       "/style.css",
+      "/src/debris.js",
       "/src/main.js",
+      "/src/rocks.js",
       "/src/scene.js",
+      "/src/terrain.js",
       "/src/quality.js",
     ];
     if (!files.includes(pathname)) return route.abort();
