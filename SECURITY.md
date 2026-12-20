@@ -19,4 +19,4 @@ Never post secrets, credentials, tokens or personal data, yours or anyone else's
 
 ## Supported versions
 
-pendulum-beach-tune is in active development and has no supported release line yet. Report against the commit you tested.
+The beach is in active development and has no supported release line yet. Report against the commit you tested.

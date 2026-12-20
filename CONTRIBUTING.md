@@ -1,8 +1,8 @@
-# Contributing to pendulum-beach-tune
+# Contributing to the beach
 
-Until 1.0, pendulum-beach-tune does not accept pull requests from outside contributors: the design is still changing quickly. Issues are welcome, and so are private security reports ([SECURITY.md](SECURITY.md)).
+Until 1.0, The beach does not accept pull requests from outside contributors: the design is still changing quickly. Issues are welcome, and so are private security reports ([SECURITY.md](SECURITY.md)).
 
-pendulum-beach-tune is licensed under the [MIT License](LICENSE). Contributions are accepted under the MIT License: by opening a pull request you agree that your contribution is licensed under it, and you confirm that you have the right to license it so.
+The beach is licensed under the [MIT License](LICENSE). Contributions are accepted under the MIT License: by opening a pull request you agree that your contribution is licensed under it, and you confirm that you have the right to license it so.
 
 Read [AGENTS.md](AGENTS.md) for the repository rules; they apply to human and agent contributors alike.
 

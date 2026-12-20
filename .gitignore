@@ -1,5 +1,12 @@
 node_modules/
-dist/
-coverage/
 .env
 .env.*
+dist/
+coverage/
+.wrangler/
+/worlds/*/goldens/*.actual.json
+/.clockgrove/
+/.assetgrove-src/
+/.assetgrove/
+.vite/
+.gpu-capture/

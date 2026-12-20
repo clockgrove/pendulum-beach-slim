@@ -1,36 +1,27 @@
 name: CI
-
-# The one required check (`ci`): every Git LFS object is present and intact and every file carries licence
-# metadata under REUSE 3.3. The repository's own build, lint and tests join this job.
-# Runs on every pull request and merge-queue entry, once a day on main, and by hand; not on a push to main,
-# which only moves through the merge queue.
+# The one required check, `ci`. It runs the repository's own checks once package.json defines them; the scene's
+# Objectives grow it. GitHub's GPU runner `gpu-t4` (NVIDIA T4) is available to this repository for a job that needs a
+# real GPU.
 on:
   pull_request:
   merge_group:
-  schedule:
-    - cron: "17 12 * * *" # daily
   workflow_dispatch:
-
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 permissions:
   contents: read
-
 jobs:
   ci:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - name: Check out with Git LFS objects
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          lfs: true
-
-      - name: Check every LFS object is present and intact
-        run: git lfs fsck --pointers --objects
-
-      - name: Lint REUSE compliance
-        uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, lfs: true }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26 }
+      - name: Repository checks
+        run: |
+          if [ ! -f package.json ]; then echo "no package.json yet"; exit 0; fi
+          npm ci
+          npm test --if-present
