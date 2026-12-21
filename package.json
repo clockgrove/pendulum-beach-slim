@@ -7,6 +7,9 @@
     "pretest:full": "if [ \"$GITHUB_ACTIONS\" = true ]; then playwright install --only-shell chromium; fi",
     "test:full": "node --test tests/beach.smoke.mjs"
   },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  },
   "devDependencies": {
     "playwright": "1.66.0"
   }

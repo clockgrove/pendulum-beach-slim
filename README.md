@@ -34,6 +34,8 @@ node scripts/gpu-capture.mjs --out /tmp/beach --ready 'window.beachReady' '/?t=3
 the camera, time, seed, tier, automatic mode (`auto`), software flag, completed frames,
 smoothed frame interval (`frameMs`), `fps` and time to GPU completion (`workMs`).
 
+Compare a full-size frame with a photograph using the [look studies and commands](docs/LOOK.md).
+
 ## License
 
 Code: MIT ([LICENSE](LICENSE)). Third-party assets and libraries: [CREDITS.md](CREDITS.md). Reference photographs:
