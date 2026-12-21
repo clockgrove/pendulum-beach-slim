@@ -1,6 +1,6 @@
 # Beach look references
 
-These photographs from different coasts illustrate the [Malibu beach story](../docs/BRIEF.md). Each file was re-encoded to JPEG at 1280 px on the long side, quality 82, with all metadata removed. Each file retains its source licence.
+Six photographs of real sandy beaches, the bar for the scene's look. Each file was re-encoded to JPEG at 1280 px on the long side, quality 82, with all metadata removed. The licence of each source applies to its file; credit as shown.
 
 | File | Role | Title (Commons) | Author | Licence | Source |
 |---|---|---|---|---|---|
@@ -10,38 +10,10 @@ These photographs from different coasts illustrate the [Malibu beach story](../d
 | `dry-sand-ripples.jpg` | Dry wind ripples lit by a low sun | Carpinteria State Beach (15806142661) | Tony Webster | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Carpinteria_State_Beach_(15806142661).jpg |
 | `open-sea-glitter.jpg` | Open sea toward a low sun, glitter path | Norderney, Strand, Sonnenuntergang -- 2025 -- 9089 | Dietmar Rabich | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Norderney,_Strand,_Sonnenuntergang_--_2025_--_9089.jpg |
 | `sky-golden-hour.jpg` | Sky gradient over the sea at sunset | Sunset in Jazan | MrJoker07 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Sunset_in_Jazan.jpg |
-| `swash-eye.jpg` | Eye-level view from the edge of the swash (standing height inferred) | Rebentação e reflexos na praia do Porto Santo (6305720162) | Adam Raoof | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Rebenta%C3%A7%C3%A3o_e_reflexos_na_praia_do_Porto_Santo_(6305720162).jpg |
-| `sand-caustics.jpg` | A net of bright caustics on sand beneath clear shallow water | Shallow water ripples, Praia de São João, Costa da Caparica, Portugal julesvernex2 | Jules Verne Times Two | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Shallow_water_ripples,_Praia_de_S%C3%A3o_Jo%C3%A3o,_Costa_da_Caparica,_Portugal_julesvernex2.jpg |
-| `wet-rocks.jpg` | Dark wet rocks breaking the sunlit wash at sunset | Choppy Sunset (85868763) | Matt Mundell | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Choppy_Sunset_(85868763).jpeg |
-| `rock-life.jpg` | Brown wrack and white barnacles in bands on exposed rock | Fucus spiralis (spiral wrack) & barnacles at low tide (Bar Harbor, Mt. Desert Island, Maine, USA) 1 | James St. John | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Fucus_spiralis_(spiral_wrack)_%26_barnacles_at_low_tide_(Bar_Harbor,_Mt._Desert_Island,_Maine,_USA)_1.jpg |
-| `shells-pebbles.jpg` | Shells and small pebbles scattered through coarse sand | Beach sand and shells 2 by sankar | Sankar 1995 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Beach_sand_and_shells_2_by_sankar.jpg |
-| `lit-swell.jpg` | Low sun shining green through a rising swell against the open sea | Wailea, Maui - green wave cresting, backlit by sunset - panoramio | nick hoke | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Wailea,_Maui_-_green_wave_cresting,_backlit_by_sunset_-_panoramio.jpg |
-| `cloud-shadows.jpg` | Scattered clouds and their darker shadows on the sea, seen from above | Cloud shadows on the sea | Joi | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Cloud_shadows_on_the_sea.jpg |
-| `overcast.jpg` | Soft grey sky and muted surf under full cloud cover | Beach at Año Nuevo on an overcast day | Grendelkhan | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Beach_at_A%C3%B1o_Nuevo_on_an_overcast_day.jpg |
-| `wind-spray.jpg` | Wind tearing spray off a rough sea crest | Sea spray in the Santa Anas | Ruff tuff cream puff | CC0 1.0 | https://commons.wikimedia.org/wiki/File:Sea_spray_in_the_Santa_Anas.jpg |
 
-For `sand-caustics.jpg`, [Photo: Jules Verne Times Two / julesvernex2.com / CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.en) ([photographer's site](https://julesvernex2.com)).
+Places: Rhossili Bay, Gower, Wales (Atlantic / Bristol Channel); Alabama Gulf coast; a Mediterranean beach in Israel; Carpinteria, California (Pacific); Norderney, Germany (North Sea); Jazan, Saudi Arabia (Red Sea).
 
-The other licence terms are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/),
-[CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
-and [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
-
-The first three photographs show Rhossili Bay in Gower, Wales (Atlantic / Bristol Channel),
-the Alabama Gulf coast and a Mediterranean beach in Israel. The next three show Carpinteria,
-California (Pacific), Norderney, Germany (North Sea) and Jazan, Saudi Arabia (Red Sea).
-
-## Reading the story across photographs
-
-Follow the break from the green crest in `lit-swell` to the white water in `swash-eye`.
-Look down at the scalloped rim and lace of `swash-foam`, then at the sky reflected in the film
-left by the backwash in `wet-sand-sheen`. Compare that gloss with the matte slopes of `dry-sand-ripples`.
-Use `wet-rocks` for how the wash splits around rock and `rock-life` for surface detail at low tide.
-
-For the weather change, compare the glitter path in `open-sea-glitter` with the patches of dark water
-between sunlit areas in `cloud-shadows`. The aerial view shows where shadows fall relative to the clouds.
-Use `overcast` for the view from shore under solid cloud and `wind-spray` for the direction of blowing spray.
-
-## Field notes on the first six photographs
+## What each one shows
 
 The hex values are region averages measured from the re-encoded files.
 
