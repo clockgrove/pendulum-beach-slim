@@ -1,6 +1,7 @@
 name: CI
 # The one required check, `ci`. It runs the repository's own checks once package.json defines them; the scene's
-# Objectives grow it. GitHub's GPU runner `gpu-t4` (NVIDIA T4) is available to this repository for a job that needs a
+# Objectives grow it. On a pull request it runs `npm test`, the fast checks; in the merge queue it also runs
+# `npm run test:full`, the browser and render suites. GitHub's GPU runner `gpu-t4` (NVIDIA T4) is available to this repository for a job that needs a
 # real GPU.
 on:
   pull_request:
@@ -25,3 +26,8 @@ jobs:
           if [ ! -f package.json ]; then echo "no package.json yet"; exit 0; fi
           npm ci
           npm test --if-present
+      - name: Full suite (merge queue)
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ ! -f package.json ]; then exit 0; fi
+          npm run test:full --if-present

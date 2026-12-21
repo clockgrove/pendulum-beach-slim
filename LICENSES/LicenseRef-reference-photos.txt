@@ -1,4 +1,1 @@
-Each JPEG in reference/ retains the terms linked in its row in reference/SOURCES.md
-(CC0 1.0, CC BY 2.0 or 3.0, or CC BY-SA 2.5, 3.0 or 4.0).
-That catalogue credits each author and source and records the changes made.
-Both panels of docs/swash-comparison.png reproduce swash-foam.jpg under CC0 1.0.
+Each photograph in reference/ is under the licence its row in reference/SOURCES.md names (CC0 1.0, CC BY 2.0, CC BY-SA 3.0 or CC BY-SA 4.0), credited there to its author and source.

@@ -8,6 +8,8 @@ A photo-real beach at the golden hour, live in the browser on WebGPU. `docs/BRIE
 - Any library, engine or asset that makes it more real is welcome if it is open-licensed (CC0, MIT or similar):
   credit each one in `CREDITS.md` with its source and licence.
 - Judge the look on full-size frames from a real GPU, beside the reference photographs. CI has no GPU of its own.
+- `npm test` holds the fast checks, run before every push and on every pull request. Browser, render and smoke
+  suites go under `npm run test:full`, which CI runs in the merge queue.
 
 ## A real GPU
 
