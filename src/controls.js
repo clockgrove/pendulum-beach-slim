@@ -42,7 +42,7 @@ export function cameraControls(canvas, start, crouching = false) {
   }
 
   window.onkeydown = e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLSelectElement) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
     if (e.code === "KeyC" && !e.repeat) height.click();
     if (e.code.startsWith("Arrow")) e.preventDefault();
     held.add(e.code);
@@ -65,4 +65,26 @@ export function cameraControls(canvas, start, crouching = false) {
       Math.min(Math.abs(target - camera.height), dt * 3.5);
     return camera;
   };
+}
+
+export function weatherControls(state) {
+  const sun = document.querySelector("#sun");
+  const clouds = document.querySelector("#clouds");
+  const wind = document.querySelector("#wind");
+  sun.value = state.heightFraction;
+  clouds.value = state.clouds;
+  wind.value = state.wind;
+  function labels() {
+    const hour = state.heightFraction === 0 ? "Dusk" :
+      state.heightFraction === 1 ? "Golden hour" : Math.round(state.heightFraction * 100) + "%";
+    const speed = state.wind.toFixed(1) + " m/s";
+    document.querySelector("#hour").value = hour;
+    document.querySelector("#speed").value = speed;
+    sun.setAttribute("aria-valuetext", hour);
+    wind.setAttribute("aria-valuetext", speed);
+  }
+  sun.oninput = () => { state.heightFraction = sun.valueAsNumber; labels(); };
+  clouds.oninput = () => { state.clouds = clouds.value; };
+  wind.oninput = () => { state.wind = wind.valueAsNumber; labels(); };
+  labels();
 }

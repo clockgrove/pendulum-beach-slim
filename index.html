@@ -26,6 +26,22 @@
       </select>
       <span id="timing"></span>
     </div>
+    <details class="weather">
+      <summary>Weather</summary>
+      <div>
+        <label for="sun">Sun height <output for="sun" id="hour"></output></label>
+        <input id="sun" type="range" min="0" max="1" step="0.01">
+        <label for="clouds">Clouds
+          <select id="clouds">
+            <option value="clear">Clear</option>
+            <option value="scattered">Scattered</option>
+            <option value="overcast">Overcast</option>
+          </select>
+        </label>
+        <label for="wind">Wind <output for="wind" id="speed"></output></label>
+        <input id="wind" type="range" min="0" max="25" step="0.1">
+      </div>
+    </details>
   </footer>
 </body>
 </html>
