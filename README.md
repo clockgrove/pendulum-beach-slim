@@ -86,3 +86,20 @@ The standing view across the beach is `inland`. The other presets are `rocks`, `
 lens and lighting in the same scene. Run `node scripts/beach-studies.mjs` with the GPU service to
 capture the opening view and all five studies into `.gpu-capture/beach/` and check every target.
 Supply space-separated study names to inspect a subset.
+
+### Clear water
+
+[Look down into the wash](index.html?t=12&study=caustics) from a 22 cm crouch.
+Remove `t=12` to see the light move. The wind ripples bend the view of the bed
+and distort a moving network of light projected back toward the sun. Rock
+shadows remove the focused light while leaving the ambient light on the sand.
+The length of the refracted ray controls absorption and the shift from sand
+through green to blue. The displaced sea takes over as the bed disappears.
+
+Reproduce the [crouched](docs/frames/caustics.png) and [along-shore](docs/frames/along-shore.png)
+frames with the GPU service and check the [photographic targets](docs/LOOK.md).
+
+```sh
+node scripts/gpu-capture.mjs --out .gpu-capture/water --ready "window.beachReady" "/index.html?t=12&study=caustics@1920x1080" "/index.html?t=12&clean@1920x1080"
+node scripts/look.mjs measure caustics .gpu-capture/water/00-1920x1080.png
+```

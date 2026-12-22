@@ -58,6 +58,12 @@ fn rockHit(o: vec3f, ray: vec3f, limit: f32) -> vec2f {
   return hit;
 }
 
+const shadowFloor = .12;
+
+fn directSun(light: f32) -> f32 {
+  return saturate((light-shadowFloor)/(1.-shadowFloor));
+}
+
 // Project the finite solar disc into each blocker's local coordinates.
 // Farther blockers subtend less of the disc. A second term closes the
 // narrow skylight gap around the base even on the sunlit side.
@@ -73,7 +79,7 @@ fn rockLight(p: vec3f, receiver: i32) -> f32 {
     let penumbra = .018+.016*t/rock.radius.y;
     let shadow = smoothstep(.87-penumbra,.87+penumbra,length(u-d*t));
     let contact = smoothstep(.78,1.38,length(u));
-    light = min(light,mix((.12+.88*shadow)*(.47+.53*contact),1.,rockFade(rock.center)));
+    light = min(light,mix(mix(shadowFloor,1.,shadow)*(.47+.53*contact),1.,rockFade(rock.center)));
   }
   return light;
 }
