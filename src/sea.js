@@ -306,7 +306,7 @@ fn whitecap(strength: f32) -> f32 {
   if (shoal>0.) {
     let d = water(waterXZ);
     waterCover = mix(1.,smoothstep(.0001,.003,d.x),shoal);
-    let amount = froth(waterXZ).x;
+    let amount = surfaceFoam(waterXZ).x;
     let air = max(d.w,amount*.76);
     let foamCover = smoothstep(.08,.58,air)*
       smoothstep(.18,.64,lace(waterXZ,d.yz,amount,footprint)+.21*air);

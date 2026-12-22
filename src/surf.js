@@ -25,7 +25,7 @@ fn localWater(p: vec2f) -> f32 {
   return smoothstep(${grid.x0},-6.,p.x)*(1.-smoothstep(11.,15.,abs(p.y-frame.along)));
 }
 
-fn froth(p: vec2f) -> vec3f {
+fn surfaceFoam(p: vec2f) -> vec3f {
   return sampleGrid(p,${2 * grid.width * grid.rows}u).xyz;
 }
 
@@ -61,7 +61,7 @@ fn lace(p: vec2f, velocity: vec2f, amount: f32, footprint: f32) -> f32 {
 }
 
 fn stranded(p: vec2f, ground: vec3f, footprint: f32, light: f32) -> vec3f {
-  let line = froth(p).yz;
+  let line = surfaceFoam(p).yz;
   if (line.y < .015) { return ground; }
   let reach = line.x/line.y;
   if (abs(p.x-reach)>.15) { return ground; }
@@ -91,7 +91,7 @@ fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
   let d = sample.x - .004 + .005*(swirl-.5) + .0022*(chop-.5) + .0006*(grit-.5);
   let aa = .00024 + min(.004,footprint*.08);
   let wet = smoothstep(-aa,aa,d);
-  let amount = froth(p).x;
+  let amount = surfaceFoam(p).x;
   let aeration = max(sample.w,amount*.76);
   let rush = smoothstep(-.24,.35,flow.x);
   let rim = (1.-smoothstep(.00082,.0016+aa,abs(d-.0013))) * smoothstep(.0001,.002,sample.x);
