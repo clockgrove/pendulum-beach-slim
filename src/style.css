@@ -77,3 +77,23 @@ option { background: #24262a; }
   font-variant-numeric: tabular-nums;
   color: #f8e7d2;
 }
+
+.weather {
+  pointer-events: auto;
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  background: #161c23b8;
+  border: 1px solid #fff3;
+  border-radius: 16px;
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+}
+.weather[open] { background: #161c23e6; }
+.weather summary { cursor: pointer; padding: 13px 17px; font-weight: 500; }
+.weather div { width: min(212px, 72vw); padding: 3px 17px 12px; }
+.weather label { display: flex; justify-content: space-between; align-items: center; }
+.weather output { color: #ffdbad; font-variant-numeric: tabular-nums; }
+.weather input { width: 100%; margin: 0; height: 36px; accent-color: #ffcc93; }
+.weather select { width: auto; height: 38px; padding: 0 6px; border-radius: 9px; background: #fff2; }
+.weather label:has(select) { margin: 4px 0 16px; }

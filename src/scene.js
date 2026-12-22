@@ -27,6 +27,7 @@ struct Frame {
   wind: f32, angle: f32, sectors: f32, rings: f32,
   across: f32, seed: f32, day: f32, count: f32,
   studySun: vec3f, exposure: f32,
+  sunHeight: f32, clouds: f32, travel: f32, pad: f32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 

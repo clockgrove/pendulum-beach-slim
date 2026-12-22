@@ -1,4 +1,4 @@
-import { cameraControls } from "./controls.js";
+import { cameraControls, weatherControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { createDepthTarget, depthFormat, scene } from "./scene.js";
 import { rocksNear } from "./terrain.js";
@@ -7,12 +7,12 @@ import { conditions, grid } from "./sea.js";
 
 const canvas = document.querySelector("canvas");
 const message = document.querySelector("p");
-const select = document.querySelector("select");
+const select = document.querySelector(".quality select");
 const timing = document.querySelector("#timing");
 const params = new URLSearchParams(location.search);
 const study = params.get("study");
 const preset = Object.hasOwn(views, study) ? views[study] : {};
-const weather = conditions(params);
+const weather = conditions(params, preset);
 const benchmark = params.has("seaCost");
 const frozen = params.has("t") && Number.isFinite(Number(params.get("t")));
 // Fold large integers into a small offset before conversion to shader floats.
@@ -64,7 +64,7 @@ async function start() {
     },
   });
   const uniform = device.createBuffer({
-    size: 96,
+    size: 112,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const rockBuffer = device.createBuffer({
@@ -91,6 +91,7 @@ async function start() {
     pass.draw(2 * (sectors + 1), rings);
   }
 
+  let travel = 0;
   function uniforms(width, height, seconds, view) {
     const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
     const next = Math.round(along / 4) * 4;
@@ -114,7 +115,9 @@ async function start() {
       x, zoom, weather.sun, weather.light,
       weather.wind, weather.angle, ...grid(width, height),
       x, 1, preset.daylight ?? 0, count,
-      ...sun, preset.exposure ?? 1]);
+      ...sun, preset.exposure ?? 1,
+      weather.heightFraction, ["clear", "scattered", "overcast"].indexOf(weather.clouds),
+      frozen || benchmark ? seconds * weather.wind : travel, 0]);
   }
 
   if (benchmark) {
@@ -131,6 +134,7 @@ async function start() {
   }
   const quality = new Quality(displayInterval(await unloadedFrames(13)), isSoftware(adapter));
   const camera = cameraControls(canvas, weather);
+  weatherControls(weather);
   let remeasure = false, measuringCost = false, lastCost = -Infinity;
   select.disabled = quality.software;
   select.onchange = () => {
@@ -187,6 +191,7 @@ async function start() {
     const dt = Math.min(ms / 1000, 0.1);
     const view = camera(dt);
     seconds = frozen ? Number(params.get("t")) : seconds + dt;
+    travel += dt * weather.wind;
     const data = uniforms(width, height, seconds, view);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
       if (!depth || canvas.width !== width || canvas.height !== height) {

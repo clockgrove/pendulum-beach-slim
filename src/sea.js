@@ -9,7 +9,7 @@ const cameras = {
   storm: [-1.57, -.025, 4.075, -90, 1.62, -2, 3, 17],
 };
 
-export function conditions(params) {
+export function conditions(params, preset = {}) {
   const name = params.get("view");
   const [yaw, pitch, height, x, zoom, sun, light, speed] =
     Object.hasOwn(cameras, name) ? cameras[name] : cameras.beach;
@@ -17,9 +17,12 @@ export function conditions(params) {
     const value = Number(params.get(key) ?? fallback);
     return Number.isFinite(value) ? value : fallback;
   };
-  const wind = Math.min(25, Math.max(0, number("wind", speed)));
+  const wind = Math.min(25, Math.max(0, number("wind", preset.wind ?? speed)));
   const angle = number("direction", 8) % 360 * Math.PI / 180;
-  return { yaw, pitch, height, x, zoom, sun, light, wind, angle };
+  const heightFraction = Math.min(1, Math.max(0, number("sun", preset.heightFraction ?? 1)));
+  const cover = params.get("clouds") ?? preset.clouds;
+  const clouds = ["scattered", "overcast"].includes(cover) ? cover : "clear";
+  return { yaw, pitch, height, x, zoom, sun, light, wind, angle, heightFraction, clouds };
 }
 
 export function grid(width, height) {

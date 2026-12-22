@@ -13,6 +13,10 @@ or HTTPS and open `index.html` in a WebGPU browser. No build step is needed.
 
 - Drag to look, or use the arrow keys. Hold **W** or **S**, or press and hold the on-screen arrows, to
   walk up or down the beach. **C** or the Crouch button toggles between standing and the waterline.
+- Open **Weather** to lower the sun, change cloud cover or set wind speed. These also work
+  while paused. Try [scattered clouds](index.html?clouds=scattered&wind=12) or
+  [dusk](index.html?sun=0). `sun` runs from 0 (dusk) to 1 (golden hour). `clouds` takes
+  `clear`, `scattered` or `overcast`. Wind is in metres per second.
 - The bottom-right menu shows the current quality and the measured frame rate and mean frame interval
   over the last half second. High, Medium and Low render the same scene at 100%, 75% and 50% of native
   dimensions, limited by the adapter. Select Auto to resume tuning.
