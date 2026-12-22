@@ -99,7 +99,7 @@ struct Spray {
   let size = impulse*reach*radius*(1.-rockFade(rock.center));
   let basis = camera();
   let drift = wind*uv.y*(age-.45)*3.2;
-  let point = anchor + size*(basis[0]*uv.x*3.5+vec3f(drift.x,uv.y*2.68*lift,drift.y));
+  let point = anchor + size*(basis[0]*uv.x*3.5+vec3f(drift.x,uv.y*2.48*lift,drift.y));
   let local = (point-vec3f(frame.x,frame.eye,frame.along))*basis;
   var v: Spray;
   v.position = vec4f(local.xy*2.*focal()/frame.size,nearPlane,local.z);
@@ -123,7 +123,7 @@ struct Spray {
   let sunward = dot(camera()[0],sunlight());
   let amber = vec3f(1.,.865,.586);
   let light = mix(vec3f(.73,.81,.95),amber,beam()*saturate(.68+sunward*uv.x));
-  let color = light*(.76+.27*mist+.22*drops)*cloudLight(v.anchor);
+  let color = light*(.71+.27*mist+.22*drops)*cloudLight(v.anchor);
   return vec4f(surfaceLight(color)*frame.exposure,opacity);
 }
 `;
