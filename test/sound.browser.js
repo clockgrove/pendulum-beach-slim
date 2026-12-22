@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { globSync } from "node:fs";
 import { chromium } from "playwright-core";
 
-test("the first tap or click starts spatial beach sound and mute sticks", { timeout: 60000 }, async t => {
+async function soundPage(t) {
   const installed = process.env.PLAYWRIGHT_BROWSERS_PATH;
   const shell = installed && globSync(installed + "/chromium_headless_shell-*/**/chrome-headless-shell")[0];
   const browser = await chromium.launch({
@@ -43,6 +43,35 @@ test("the first tap or click starts spatial beach sound and mute sticks", { time
     }).length;
   });
 
+  return { page, errors };
+}
+
+test("unmuting a calm bookmark leaves the old wind silent", async t => {
+  const { page, errors } = await soundPage(t);
+  await page.goto("http://127.0.0.1/index.html?clean&t=0&wind=25");
+  await page.waitForFunction(() => window.beachReady);
+  const canvas = page.locator("canvas");
+  await canvas.click();
+  await page.waitForFunction(() => audible() === 1);
+  await canvas.click();
+  await page.waitForFunction(() => outputs[0].context.state === "suspended");
+  const pausedAt = await page.evaluate(() => {
+    window.beforeCalm = window.beachSwash;
+    const wind = document.querySelector("#wind");
+    wind.value = "0";
+    wind.dispatchEvent(new Event("input"));
+    return outputs[0].context.currentTime;
+  });
+  await page.waitForFunction(() => window.beachReady && window.beachSwash !== window.beforeCalm);
+  await canvas.click();
+  // Flush the analyser's pre-mute samples, well inside the old wind release.
+  await page.waitForFunction(time => outputs[0].context.currentTime >= time + .1, pausedAt);
+  assert.equal(await page.evaluate(() => audible()), 0);
+  assert.deepEqual(errors, []);
+});
+
+test("the first tap or click starts spatial beach sound and mute sticks", { timeout: 60000 }, async t => {
+  const { page, errors } = await soundPage(t);
   const canvas = page.locator("canvas");
   const button = page.locator("#sound");
   for (const gesture of ["tap", "click"]) {
