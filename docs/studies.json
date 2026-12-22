@@ -1,0 +1,260 @@
+{
+  "foam": {
+    "photo": "swash-foam.jpg",
+    "owner": "Swash and foam",
+    "regions": {
+      "foam raft": {
+        "box": [1080,294,110,54],
+        "rgb": [217,221,240],
+        "tolerance": 16
+      },
+      "film": {
+        "box": [180,40,210,150],
+        "rgb": [89,89,84],
+        "tolerance": 16
+      },
+      "sand": {
+        "box": [910,600,210,140],
+        "rgb": [148,133,124],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "foam raft",
+      "denominator": "film",
+      "target": 7.231,
+      "tolerance": 1.446
+    },
+    "features": [
+      {
+        "name": "foam holes",
+        "box": [50,385,720,150],
+        "axis": "x",
+        "tone": "dark",
+        "threshold": 0.4,
+        "statistic": "chord",
+        "min": 5,
+        "target": 12,
+        "tolerance": 3
+      },
+      {
+        "name": "swash rim thickness",
+        "box": [280,570,160,200],
+        "axis": "y",
+        "tone": "light",
+        "threshold": 0.45,
+        "statistic": "last",
+        "min": 4,
+        "target": 27.5,
+        "tolerance": 7
+      }
+    ],
+    "width": 1280,
+    "height": 853
+  },
+  "ripples": {
+    "photo": "dry-sand-ripples.jpg",
+    "owner": "Sand relief",
+    "regions": {
+      "sunward sand": {
+        "box": [620,411,62,83],
+        "rgb": [141,110,72],
+        "tolerance": 16
+      },
+      "lee": {
+        "box": [777,462,21,65],
+        "rgb": [80,66,55],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "sunward sand",
+      "denominator": "lee",
+      "target": 2.687,
+      "tolerance": 0.537
+    },
+    "features": [
+      {
+        "name": "ripple pitch",
+        "box": [250,300,850,100],
+        "axis": "x",
+        "tone": "dark",
+        "threshold": 0.095,
+        "statistic": "spacing",
+        "min": 5,
+        "target": 120.5,
+        "tolerance": 30
+      }
+    ],
+    "width": 1280,
+    "height": 775
+  },
+  "mirror": {
+    "photo": "wet-sand-sheen.jpg",
+    "owner": "Backwash and drainage",
+    "regions": {
+      "sky reflection": {
+        "box": [380,310,280,95],
+        "rgb": [194,188,170],
+        "tolerance": 16
+      },
+      "drained sand": {
+        "box": [115,1000,340,160],
+        "rgb": [97,82,74],
+        "tolerance": 16
+      },
+      "cloud reflection": {
+        "box": [882,699,66,62],
+        "rgb": [191,168,138],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "sky reflection",
+      "denominator": "drained sand",
+      "target": 5.545,
+      "tolerance": 1.109
+    },
+    "features": [
+      {
+        "name": "reflected cloud height",
+        "box": [876,610,80,270],
+        "axis": "y",
+        "tone": "light",
+        "threshold": 0.31,
+        "statistic": "longest",
+        "min": 1,
+        "target": 36,
+        "tolerance": 9
+      }
+    ],
+    "width": 1280,
+    "height": 1280
+  },
+  "headland": {
+    "photo": "postcard-golden-hour.jpg",
+    "owner": "Shore layout",
+    "regions": {
+      "sea": {
+        "box": [40,575,210,65],
+        "rgb": [134,130,126],
+        "tolerance": 16
+      },
+      "beach": {
+        "box": [483,600,120,45],
+        "rgb": [107,87,81],
+        "tolerance": 16
+      },
+      "horizon": {
+        "box": [215,480,240,45],
+        "rgb": [254,226,176],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "sea",
+      "denominator": "beach",
+      "target": 2.133,
+      "tolerance": 0.427
+    },
+    "features": [
+      {
+        "name": "surf band depth",
+        "box": [310,590,50,105],
+        "axis": "y",
+        "tone": "light",
+        "threshold": 0.32,
+        "statistic": "longest",
+        "min": 1,
+        "target": 6,
+        "tolerance": 2
+      }
+    ],
+    "width": 1280,
+    "height": 960
+  },
+  "glitter": {
+    "photo": "open-sea-glitter.jpg",
+    "owner": "Sea reflections",
+    "regions": {
+      "sun path": {
+        "box": [605,288,71,100],
+        "rgb": [127,84,44],
+        "tolerance": 16
+      },
+      "off path": {
+        "box": [860,305,235,85],
+        "rgb": [40,32,29],
+        "tolerance": 16
+      },
+      "cloud gap": {
+        "box": [690,115,110,31],
+        "rgb": [252,191,89],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "sun path",
+      "denominator": "off path",
+      "target": 9.426,
+      "tolerance": 1.885
+    },
+    "features": [
+      {
+        "name": "glint length",
+        "box": [520,286,230,106],
+        "axis": "x",
+        "tone": "light",
+        "threshold": 0.3,
+        "statistic": "chord",
+        "min": 3,
+        "target": 4,
+        "tolerance": 1
+      }
+    ],
+    "width": 1280,
+    "height": 853
+  },
+  "dusk": {
+    "photo": "sky-golden-hour.jpg",
+    "owner": "Sky and haze",
+    "regions": {
+      "solar glow": {
+        "box": [569,404,124,69],
+        "rgb": [254,229,166],
+        "tolerance": 16
+      },
+      "upper sky": {
+        "box": [265,27,215,120],
+        "rgb": [123,154,167],
+        "tolerance": 16
+      },
+      "sea": {
+        "box": [95,720,290,117],
+        "rgb": [40,45,43],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "solar glow",
+      "denominator": "upper sky",
+      "target": 2.641,
+      "tolerance": 0.528
+    },
+    "features": [
+      {
+        "name": "glow width",
+        "box": [200,425,900,45],
+        "axis": "x",
+        "tone": "light",
+        "threshold": 0.55,
+        "statistic": "longest",
+        "min": 1,
+        "target": 226,
+        "tolerance": 57
+      }
+    ],
+    "width": 1280,
+    "height": 960
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "beach",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "look": "node scripts/look.mjs"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}
