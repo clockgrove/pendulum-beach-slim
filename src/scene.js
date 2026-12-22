@@ -72,10 +72,12 @@ fn sky(ray: vec3f, pixel: f32) -> vec3f {
   color = mix(color,vec3f(1.,.91,.82),veil*.22);
   let disk = 1.-smoothstep(.008-pixel,.008+pixel,d);
   if (frame.light==1.) {
-    let clouds = detail(ray.xz*vec2f(2.3,1.)/max(.025,y+.035)+frame.seed);
-    let cover = smoothstep(.38,.64,clouds)*smoothstep(.01,.12,d);
+    let uvSun = vec2f(ray.z*5.,y*12.);
+    let wisps = detail(uvSun*3.5+frame.seed);
+    let clouds = .8*detail(uvSun+.32*wisps+frame.seed)+.2*wisps;
+    let cover = smoothstep(.42,.58,clouds)*smoothstep(.042,.139,d);
     let sunset = vec3f(.87,.51,.23)+vec3f(.37,.33,.13)*exp(-4.*d);
-    color = mix(sunset,vec3f(.19,.116,.098)+.22*clouds,cover);
+    color = mix(sunset,vec3f(.12,.064,.051)+.16*clouds,cover);
     color += vec3f(1.,.77,.43)*exp(-30.*d);
   }
   if (frame.light==2.) {
