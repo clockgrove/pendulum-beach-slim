@@ -140,10 +140,10 @@ fn distant(ray: vec3f) -> vec3f {
   // Angular variation survives distance filtering but is stationary at
   // the horizon. Evaluate it in view-independent directions.
   let az = normalize(ray.xz+vec2f(.00001));
-  let band = .59*noise(az*166.+ray.y*vec2f(967.,-423.))+
-    .41*noise(az*272.-ray.y*vec2f(533.,1263.))-.5;
-  let distanceTexture = band*.201*smoothstep(.0,.017,-ray.y);
-  let path = exp(-.5*pow(across/width,2.))*(.79+1.19*band);
+  let band = .56*noise(az*(298.+ray.y*1376.))+
+    .44*noise(az*(571.-ray.y*2033.))-.5;
+  let distanceTexture = band*.226*smoothstep(.0,.017,-ray.y);
+  let path = exp(-.5*pow(across/width,2.))*(.76+1.48*band);
   if (frame.light==1.) { return vec3f(.16,.12,.11)+gold*path*.89+distanceTexture; }
   if (frame.light==2.) { return vec3f(.78,.728,.622)+gold*path*.21+distanceTexture; }
   if (frame.light==3.) { return vec3f(.26,.316,.36)+distanceTexture; }
