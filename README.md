@@ -51,3 +51,17 @@ Compare a PNG capture with a real beach by [measuring a study or making a full-s
 
 Code: MIT ([LICENSE](LICENSE)). Third-party assets and libraries: [CREDITS.md](CREDITS.md). Reference photographs:
 [reference/SOURCES.md](reference/SOURCES.md).
+
+## Beach geometry and studies
+
+Import `bedHeight(x, z)` and `rocksNear(along)` from [terrain.js](src/terrain.js) for water queries.
+Use metres, with x increasing inland, z along the walk and y up from still water. Pass the world z
+coordinate of the simulation centre. Each rock has a horizontal ellipse centred on `x, z` with
+semi-axes `rx, rz`, bed elevation `base`, relief `height` and crest bound `top`. These bounds
+enclose the rendered cuts and pits. The list covers centres within 44 m either way along shore.
+
+Append `&clean` to a paused link for an unobstructed view or `&study=ripples` for a close view.
+The other presets are `rocks`, `intertidal`, `pebbles` and `strand`. Each selects a position,
+lens and lighting in the same scene. Run `node scripts/beach-studies.mjs` with the GPU service to
+capture the opening view and all five studies into `.gpu-capture/beach/` and check every target.
+Supply space-separated study names to inspect a subset.
