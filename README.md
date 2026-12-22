@@ -1,10 +1,46 @@
-# pendulum-beach-tune
+# pendulum-beach-slim
 
 A Malibu beach at the golden hour, live in the browser on WebGPU: the story is [docs/BRIEF.md](docs/BRIEF.md).
 
 It is built by [Pendulum](https://github.com/clockgrove/pendulum), which turns GitHub issues into reviewed, merged pull
 requests with a coding agent. Each part of the scene is an Objective issue; follow the closed ones to see how it was
 made.
+
+## Walk the shore
+
+Serve this directory over localhost (for example, `python3 -m http.server 8000 --bind 127.0.0.1`)
+or HTTPS and open `index.html` in a WebGPU browser. No build step is needed.
+
+- Drag to look, or use the arrow keys. Hold **W** or **S**, or press and hold the on-screen arrows, to
+  walk up or down the beach. **C** or the Crouch button toggles between standing and the waterline.
+- The bottom-right menu shows the current quality and the measured frame rate and mean frame interval
+  over the last half second. High, Medium and Low render the same scene at 100%, 75% and 50% of native
+  dimensions, limited by the adapter. Select Auto to resume tuning.
+- Auto samples the display cadence before drawing, starts high and steps down after two slow seconds.
+  It briefly pauses drawing to recheck the display when a new steady frame rate differs from
+  the target, then every 15 seconds while the mismatch persists.
+  After dropping a tier, Auto tries to move back up after 10 smooth seconds and again after 20.
+  If both attempts fail, it waits for two consecutive batches of faster GPU completions or
+  a change in display refresh rate. Each failed probe requires a further speedup to try again.
+  Software renderers stay on Low.
+
+## Reproduce a frame
+
+Use `?t=12&seed=1` to pause at 12 seconds with integer seed 1. On the same adapter at the same size,
+paused links reproduce the opening camera and pixels. They start at High on hardware and Low on software
+so timing noise cannot affect captures. Without `t`, the scene runs live. Seed defaults to 1.
+Wait for `window.beachReady` after navigation. For example, on a machine with the GPU service:
+
+```sh
+node scripts/gpu-capture.mjs --out .gpu-capture/shots --ready "window.beachReady" "/index.html?t=12&seed=1@1920x1080"
+```
+
+## Checks
+
+Use Node 26 and run `npm ci` then `npm test` for the fast suite. The merge queue also runs
+`npm run test:full`. This renders a small page on SwiftShader using a local Chromium headless shell
+under `PLAYWRIGHT_BROWSERS_PATH` or the runner's Google Chrome. Set `CHROME_BIN` to override the executable.
+The browser opens only the test server on loopback.
 
 ## License
 
