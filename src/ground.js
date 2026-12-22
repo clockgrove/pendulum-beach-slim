@@ -36,7 +36,8 @@ fn sand(p: vec2f, wet: f32, ray: vec3f, footprint: f32, shade: f32, submerged: b
   let daylight = vec3f(.756,.739,.719)*(.84+.2*normal.y+.1*dot(normal,sun));
   let dark = vec3f(.29,.224,.19) * (.84+.19*drift+.11*streaks);
   let damp = smoothstep(0.,.54,wet);
-  let tint = mix(mix(dry,daylight,frame.day),dark,damp);
+  let diffuse = mix(dry,vec3f(.47,.399,.354),.73*frame.haze);
+  let tint = mix(mix(diffuse,daylight,frame.day),dark+.044*frame.haze,damp);
   let fine = noise(p*860.);
   let grit = noise(p*322.);
   let grains = (fine-.5)*.38*(1.-smoothstep(.001,.004,footprint)) +
@@ -54,7 +55,8 @@ fn sand(p: vec2f, wet: f32, ray: vec3f, footprint: f32, shade: f32, submerged: b
     let mineral = base*(.8+.24*drift+.13*streaks)+texture+mottled-.033*specks-.23*flecks;
     return mineral * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
   }
-  let color = tint*(.88+.18*drift)+texture-.19*(1.-.86*damp)*specks*(1.-smoothstep(4.6,5.25,p.x))+mottled;
+  let flecks = .19*(1.-.86*damp)*specks*(1.-smoothstep(4.6,5.25,p.x));
+  let color = tint*(.88+.18*drift)+(texture-flecks+mottled)*(1.-.58*frame.haze);
   let grainsLit = color * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
 
   // The connected film breaks up before the grains dry. Its free surface
