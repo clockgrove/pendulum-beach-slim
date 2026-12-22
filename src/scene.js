@@ -266,11 +266,14 @@ struct ShorePixel {
   if (hit.y>=0.) {
     let q = o+hit.x*ray;
     if (q.y>-.19) {
-      solidDistance = hit.x;
+      // A fading outcrop must also stop occluding the sea pass. Carry
+      // its depth back towards the bed as it leaves the rock window.
+      let fade = rockFade(rocks[u32(hit.y)].center);
+      solidDistance = mix(hit.x,dist,fade);
       let rock = surfaceLight(rockColor(q,ray,i32(hit.y),hit.x*pixel))*cloudLight(q);
       // Absorb light through the shallow sheet down to the submerged foot.
       let transmittance = exp(14.*min(0.,q.y)/max(.2,-ray.y));
-      color = mix(color,rock,(1.-rockFade(rocks[u32(hit.y)].center))*transmittance);
+      color = mix(color,rock,(1.-fade)*transmittance);
     }
   }
   // Stable sub-code-value dither for smooth gradients in an 8-bit target.

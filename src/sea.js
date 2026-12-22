@@ -250,7 +250,8 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   if (gale>0.) {
     let line = flow*vec2f(1.95,.29)+.04*curl;
     let ribbons = .68*noise(line)+.32*noise(line*2.13+13.);
-    let streak = smoothstep(.696,.825,ribbons+.13*(foamGroup-.5));
+    let torn = (curl-.5)*.22+(turbulence-.5)*.15;
+    let streak = smoothstep(.696,.825,ribbons+.13*(foamGroup-.5)+torn);
     let broken = max(streak,crest*.32);
     color = mix(color+vec3f(.032,.022,.014)*gale,foam,broken*gale);
   }
@@ -273,7 +274,11 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     let marine = smoothstep(68.,220.,frame.eye);
     let mist = exp(-5.*abs(ray.y));
     let water = vec3f(.472,.476,.5)+vec3f(.23,.37,.5)*mist+.048*(foamGroup-.5);
-    let aerial = water*mix(vec3f(1.),vec3f(.77,.883,.969),cover(world));
+    // Extinction erases distant shadow detail before the projected
+    // cloud pattern becomes smaller than a pixel.
+    let visibility = smoothstep(.055,.34,-ray.y);
+    let shadowed = water*mix(vec3f(1.),vec3f(.77,.883,.969),cover(world));
+    let aerial = mix(vec3f(.683,.76,.806),shadowed,visibility);
     color = vapour(mix(color,surfaceLight(aerial),marine),eye,ray);
   }
   if (ray.y > -.044 && ray.y < .29) {
