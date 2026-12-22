@@ -51,3 +51,24 @@ Compare a PNG capture with a real beach by [measuring a study or making a full-s
 
 Code: MIT ([LICENSE](LICENSE)). Third-party assets and libraries: [CREDITS.md](CREDITS.md). Reference photographs:
 [reference/SOURCES.md](reference/SOURCES.md).
+
+## Offshore water
+
+Open [the sea view](index.html?view=sea) or add `wind=6&direction=8` to any view's query.
+Wind speed is in m/s (0–25). Direction is the heading the waves travel in degrees from
+shoreward (+x) towards negative z. Wind changes the wave spectrum, small facet slopes and
+breaking, with a little residual swell in a lull. The default is 6 m/s towards 8°.
+`view=glitter`, `view=swell` and `view=storm` set cameras, lighting and wind for the
+[photographic studies](docs/LOOK.md). Omit `t` for motion. Add `clean` to hide the controls.
+
+On the GPU capture machine, run the following with a new output directory.
+
+```sh
+node scripts/sea.mjs sea-shots
+```
+
+This checks the wind and direction series, compares the horizon and nearby water 1/30 s
+apart, measures the three studies and writes full-size pairs for inspection. The timing
+image comes from `?view=sea&seaCost`. It measures the sea draw in isolation at the three
+resolution scales, including attachment load and store. GPU timestamps are preferred.
+Where unavailable, the report labels wall time from queue submission through completion.

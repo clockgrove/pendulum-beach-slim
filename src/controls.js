@@ -1,9 +1,9 @@
-export function cameraControls(canvas) {
+export function cameraControls(canvas, start) {
   const held = new Set();
   const walks = new Map();
   const height = document.querySelector("#height");
   let crouching = false;
-  const camera = { yaw: 0, pitch: -0.09, z: 0, height: 1.65 };
+  const camera = { yaw: start.yaw, pitch: start.pitch, z: 0, height: start.height };
   function look(dx, dy) {
     camera.yaw += dx;
     camera.pitch = Math.max(-1.54, Math.min(1.54, camera.pitch + dy));
@@ -60,7 +60,7 @@ export function cameraControls(canvas) {
     let walk = axis("KeyW", "KeyS");
     for (const direction of walks.values()) walk += direction;
     camera.z += Math.sign(walk) * dt * 1.6;
-    const target = crouching ? 0.22 : 1.65;
+    const target = crouching ? 0.22 : start.height;
     camera.height += Math.sign(target - camera.height) *
       Math.min(Math.abs(target - camera.height), dt * 3.5);
     return camera;
