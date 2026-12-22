@@ -70,3 +70,69 @@ test("mild jitter holds steady and repeated missed refreshes step down", () => {
   drive(q, q.interval * 2, 45);
   assert.equal(q.tier, 1);
 });
+
+test("sustained tier-dependent load stops promotions until capacity improves", () => {
+  const dt = 1000 / 60;
+  for (const sustainable of [1, 0]) {
+    const q = new Quality(dt, false);
+    const changes = [];
+    for (let ticks = 0; ticks < 60 * 600;) {
+      const before = q.tier;
+      const cost = before > sustainable ? 2 : 1;
+      if (q.sample(cost * dt)) q.recalibrate([0, dt, 2 * dt, 3 * dt]);
+      ticks += cost;
+      if (before !== q.tier) changes.push(q.tier);
+      if (ticks === 60 * 120) q.restart();
+    }
+    assert.deepEqual(changes, sustainable === 1 ? [1, 2, 1, 2, 1] : [1, 0, 1, 0, 1, 0]);
+    assert.equal(q.tier, sustainable);
+
+    // Vsync still reports 60 fps. Only the GPU completion time improves.
+    for (let i = 0; i < 60; i++) {
+      q.recordCost(12 + i % 3);
+      drive(q, dt, 15);
+    }
+    assert.equal(q.tier, sustainable);
+    for (let i = 0; i < 24; i++) {
+      q.recordCost(6);
+      drive(q, dt, 15);
+    }
+    assert.equal(q.tier, sustainable + 1);
+    drive(q, dt, 60 * 10);
+    assert.equal(q.tier, 2);
+  }
+});
+
+test("display switches recalibrate against unloaded frames before lowering quality", () => {
+  const q = new Quality(1000 / 120, false);
+  function render(hz, unloadedHz) {
+    let checks = 0;
+    for (let i = 0; i < hz * 10; i++) {
+      if (q.sample(1000 / hz)) {
+        checks++;
+        q.recalibrate(Array.from({ length: 7 }, (_, j) => j * 1000 / unloadedHz));
+      }
+      if (hz === unloadedHz) assert.equal(q.tier, 2);
+    }
+    return checks;
+  }
+  assert.equal(render(120, 120), 0);
+  q.restart();
+  assert.equal(render(60, 60), 1);
+  assert.ok(Math.abs(q.interval - 1000 / 60) < 0.001);
+  assert.equal(q.tier, 2);
+  assert.equal(render(120, 120), 1);
+  assert.ok(Math.abs(q.interval - 1000 / 120) < 0.001);
+  assert.equal(q.tier, 2);
+
+  // The same 60 fps under load on the faster display really is overload.
+  assert.equal(render(60, 120), 1);
+  assert.ok(Math.abs(q.interval - 1000 / 120) < 0.001);
+  assert.equal(q.tier, 0);
+  q.recalibrate([0, 16.7, 33.3, 50]);
+  assert.equal(q.tier, 2);
+  q.choose("1");
+  q.recalibrate([0, 8.3, 16.7, 25]);
+  assert.equal(q.tier, 1);
+  assert.equal(q.automatic, false);
+});

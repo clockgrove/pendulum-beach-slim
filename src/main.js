@@ -47,13 +47,18 @@ async function start() {
     entries: [{ binding: 0, resource: { buffer: uniform } }],
   });
 
-  const timestamps = [];
-  for (let i = 0; i < 13; i++) timestamps.push(await new Promise(requestAnimationFrame));
-  const quality = new Quality(displayInterval(timestamps), isSoftware(adapter));
+  async function unloadedFrames(count) {
+    const timestamps = [];
+    while (timestamps.length < count) timestamps.push(await new Promise(requestAnimationFrame));
+    return timestamps;
+  }
+  const quality = new Quality(displayInterval(await unloadedFrames(13)), isSoftware(adapter));
   const camera = cameraControls(canvas);
+  let remeasure = false, measuringCost = false, lastCost = -Infinity;
   select.disabled = quality.software;
   select.onchange = () => {
     quality.choose(select.value);
+    remeasure = quality.automatic;
     canvas.focus({ preventScroll: true });
   };
   document.querySelector("footer").hidden = false;
@@ -65,13 +70,25 @@ async function start() {
     previous = undefined;
     frames = elapsed = 0;
     quality.restart();
+    remeasure = !document.hidden;
   };
+  async function checkDisplay() {
+    await device.queue.onSubmittedWorkDone();
+    quality.recalibrate(await unloadedFrames(7));
+    previous = undefined;
+    frames = elapsed = 0;
+    requestAnimationFrame(frame);
+  }
   function frame(now) {
     if (stopped) return;
     const ms = previous === undefined ? 0 : now - previous;
     previous = now;
+    if (!frozen && !quality.software && quality.automatic && (remeasure || quality.sample(ms))) {
+      remeasure = false;
+      checkDisplay().catch(fail);
+      return;
+    }
     if (ms > 0 && !frozen) {
-      quality.sample(ms);
       elapsed += ms;
       frames++;
       if (elapsed >= 500) {
@@ -111,7 +128,18 @@ async function start() {
       pass.setBindGroup(0, group);
       pass.draw(3);
       pass.end();
-      device.queue.submit([encoder.finish()]);
+      const measure = quality.promotionBlocked && !measuringCost && now - lastCost >= 250;
+      const commands = encoder.finish();
+      const start = measure ? performance.now() : 0;
+      device.queue.submit([commands]);
+      if (measure) {
+        measuringCost = true;
+        lastCost = now;
+        device.queue.onSubmittedWorkDone().then(() => {
+          measuringCost = false;
+          if (tiers[quality.tier] === tier) quality.recordCost(performance.now() - start);
+        }, fail);
+      }
     }
     if (!submitted && (frozen || timing.textContent)) {
       submitted = true;
