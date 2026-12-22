@@ -19,8 +19,45 @@ fn strip(x: f32, z: f32) -> f32 {
   return focus(q,-q.y,.0005,rockLight(q,-1));
 }
 
-@compute @workgroup_size(64) fn probe(@builtin(local_invocation_index) i: u32) {
+// Compare the composed sheet to a plain, unfocused sand bed. A large
+// footprint gives the depth probes a flat interface and filters out focus.
+// The other rows resolve the moving shadow transect and a 1 mm film.
+fn sheetProbe(row: u32, i: u32) {
+  let up = vec3f(0,1,0);
+  var surface = vec3f(-.96+(f32(i)-32.)*.004,0.,7.85);
+  var ray = -up;
+  var footprint = .0005;
+  if (row==1u) {
+    if (i>=3u) { return; }
+    surface = vec3f(array(-.96,-3.8,-8.9)[i],0.,1.85);
+    ray = vec3f(0.,-.6,.8);
+    footprint = 1.;
+  } else if (row==3u) {
+    let p = vec2f(-.56+f32(i)*.01,4.);
+    surface = vec3f(p.x,bed(p)+.001,p.y);
+    ray = vec3f(.6,-.8,0.);
+  }
+  let actual = shallow(surface,ray,footprint);
+  let slope = ripples(surface.xz+vec2f(0,frame.seed*7.31),max(.003,footprint))*.57;
+  let n = normalize(vec3f(-slope.x,1.,-slope.y));
+  let bent = refract(ray,n,1./1.333);
+  let path = sandDistance(surface,bent);
+  let q = surface+path*bent;
+  let light = rockLight(q,-1);
+  let shade = mix(light,1.,frame.day*.64);
+  let sandColor = sand(q.xz,1.,vec3f(0.),footprint,shade,true);
+  let diffuse = frame.day*(1.-smoothstep(0.,.023,surface.y-q.y));
+  let plain = sandColor+diffuse*vec3f(.075,.093,.16)*shade;
+  let expected = interfaceLight(ray,n,column(plain,path),directSun(light));
+  let index = 73u+(row-1u)*64u+i;
+  samples[index] = vec4f(actual-expected,directSun(light));
+  if (row==1u) { samples[73u+3u+i] = vec4f(actual,path); }
+}
+
+@compute @workgroup_size(64) fn probe(@builtin(local_invocation_index) i: u32,
+                                     @builtin(workgroup_id) group: vec3u) {
   sun = sunlight();
+  if (group.x>0u) { sheetProbe(group.x,i); return; }
   if (i==0u) {
     let up = vec3f(0,1,0);
     let bent = transmitted(vec3f(.8,-.6,0),up);
@@ -51,7 +88,7 @@ async function run(code, rock) {
   const pipeline = await device.createComputePipelineAsync({
     layout: "auto", compute: { module, entryPoint: "probe" },
   });
-  const size = (9 + 64) * 16;
+  const size = (9 + 4 * 64) * 16;
   const buffer = (size, usage) => device.createBuffer({ size, usage });
   const frame = buffer(96, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
   const rocks = buffer(32, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
@@ -63,16 +100,16 @@ async function run(code, rock) {
     entries: [frame, rocks, output].map((buffer, binding) => ({ binding, resource: { buffer } })),
   });
   const rows = [];
-  for (const time of [12, 12.2]) {
+  for (const [time, count] of [[12, 1], [12.2, 1], [12, 0], [12.2, 0]]) {
     device.queue.writeBuffer(frame, 0, new Float32Array([
       320, 180, time, 1, 0, 0, .22, 4, -.96, 1, 0, 0,
-      6, .14, 144, 68, -.96, 1, .55, 1, 0, .22, -1, 1,
+      6, .14, 144, 68, -.96, 1, .55, count, 0, .22, -1, 1,
     ]));
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
-    pass.dispatchWorkgroups(1);
+    pass.dispatchWorkgroups(4);
     pass.end();
     encoder.copyBufferToBuffer(output, 0, read, 0, size);
     device.queue.submit([encoder.finish()]);
@@ -122,7 +159,7 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
 
   const response = await result.promise;
   assert.ok(response.startsWith("["), response);
-  const [a, b] = JSON.parse(response);
+  const [a, b, litA, litB] = JSON.parse(response);
   const close = (v, expected, tolerance) => assert.ok(Math.abs(v - expected) < tolerance, v + " vs " + expected);
   close(a[0], .8 / 1.333, .0001);
   close(a[1], -Math.sqrt(1 - (.8 / 1.333) ** 2), .0001);
@@ -138,11 +175,31 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
   assert.ok(a[11] > a[15] + 1, "reflected solar highlight");
   assert.ok(a[21] > Math.max(a[20], a[22]), "green shallows");
   assert.ok(a[26] > Math.max(a[24], a[25]), "blue at depth");
-  const strip = (values, channel) => values.slice(36).filter((_, i) => i % 4 === channel);
+  const strip = (values, channel, row = 0) => {
+    const start = (9 + row * 64) * 4;
+    return values.slice(start, start + 64 * 4).filter((_, i) => i % 4 === channel);
+  };
   for (const frame of [a, b]) {
     assert.ok(Math.max(...strip(frame, 0)) > .25, "sunlit threads");
     assert.deepEqual(strip(frame, 1), Array(64).fill(0), "no focused light in the rock shadow");
   }
   assert.notDeepEqual(strip(a, 0), strip(b, 0), "moving light on fixed sand");
   assert.notDeepEqual(strip(a, 2), strip(b, 2), "moving surface");
+
+  for (const channel of [0, 1, 2]) {
+    for (const error of strip(a, channel, 1).slice(0, 3)) close(error, 0, .002);
+  }
+  const [red, green, blue] = [0, 1, 2].map(c => strip(a, c, 1).slice(3, 6));
+  assert.ok(red[0] > green[0] && green[0] > blue[0], "sand through a short oblique path");
+  assert.ok(green[1] > Math.max(red[1], blue[1]), "green through the middle column");
+  assert.ok(blue[2] > Math.max(red[2], green[2]), "blue through the deep column");
+
+  for (const [shadow, lit] of [[a, litA], [b, litB]]) {
+    assert.deepEqual(strip(shadow, 3, 2), Array(64).fill(0), "refracted points behind the rock");
+    assert.deepEqual(strip(lit, 3, 2), Array(64).fill(1), "same points with rock removed");
+    for (const excess of strip(shadow, 0, 2)) close(excess, 0, .002);
+    assert.ok(Math.max(...strip(lit, 0, 2)) > .1, "focused light reaches the visible bed");
+  }
+  assert.notDeepEqual(strip(litA, 0, 2), strip(litB, 0, 2), "visible threads move");
+  assert.ok(Math.max(...strip(a, 0, 3).map(Math.abs)) > .1, "scatter remains visible under a thin film");
 });
