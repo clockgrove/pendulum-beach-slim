@@ -92,7 +92,7 @@ export class Swash {
       let n = across ? line * width : line;
       let h = state.h[n], speed = u[n], cross = v[n], floor = bed[n];
       let mass = 0, momentum = .5 * gravity * h * h, lateral = 0;
-      if (across) {
+      if (across && floor < -.24) {
         const eta = this.incident(this.z0 + line * dz);
         const still = -floor;
         const c = Math.sqrt(gravity * still);

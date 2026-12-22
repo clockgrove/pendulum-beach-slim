@@ -2,10 +2,10 @@
 // direction to the sun, diffuse daylight fraction and exposure.
 export const views = {
   foam: {
-    x: 2.23, y: .86, z: -.4, yaw: -1.12, pitch: -.84, focal: 1.48,
+    x: 1.975, y: .86, z: -.4, yaw: -1.12, pitch: -.84, focal: 1.48,
     sun: [-.45, .83, .32], daylight: 1,
   },
-  swash: { x: 2.43, y: .22, z: -1.6, yaw: -.26, pitch: -.14 },
+  swash: { x: 1.65, y: .30, z: -1.4, yaw: -.49, pitch: -.23 },
   inland: { x: .38, y: 1.65, z: 10.2, yaw: 1.45, pitch: -.45 },
   ripples: {
     x: 5.932, y: .783, z: 3.009, yaw: .021, pitch: -.568, focal: 1.08,

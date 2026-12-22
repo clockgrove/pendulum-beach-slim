@@ -36,17 +36,17 @@ fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
   let chop = detail(p*vec2f(19.,13.)+swirl*2.);
   // Reconstruct the millimetre-deep contact line. Small variations in
   // grain height scallop the wet/dry contour below the grid spacing.
-  let d = sample.x - .004 + .0038*(swirl-.5) + .0018*(chop-.5) + .0006*(grit-.5);
+  let d = sample.x - .004 + .005*(swirl-.5) + .0022*(chop-.5) + .0006*(grit-.5);
   let aa = .00024 + min(.004,footprint*.08);
   let wet = smoothstep(-aa,aa,d);
   let aeration = sample.w;
   let rush = smoothstep(-.24,.35,flow.x);
-  let rim = 1.-smoothstep(.0016,.00255+aa,abs(d-.0018));
+  let rim = 1.-smoothstep(.00125,.0021+aa,abs(d-.0015));
   let cells = lace(p,flow);
   let thin = 1.-smoothstep(.018,.038,d);
-  let density = .11*thin + .34*(swirl-.5) + .11*(chop-.5);
+  let density = .052*thin + .34*(swirl-.5) + .11*(chop-.5);
   let web = smoothstep(.49,.56,cells+density+.15*(grit-.5));
-  let raft = web*(1.-smoothstep(.02,.053,d))*(.28+.72*rush);
+  let raft = web*(1.-smoothstep(.016,.043,d))*(.28+.72*rush);
   let white = smoothstep(.1,.64,aeration) * smoothstep(.24,.61,cells+.22*aeration);
   let bubbles = max(rim*(.36+.64*rush),max(raft,white)*wet);
   let diffuse = mix(vec3f(1.,.916,.81),vec3f(.89,.91,.99),frame.day);
