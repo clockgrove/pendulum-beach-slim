@@ -37,27 +37,34 @@ class Stretch {
     this.next = fields(span * width);
     this.sea = new Float64Array(span);
     this.lateral = new Float64Array(span + 1);
-    this.fill();
+    this.filled = 0;
+    this.rocks = rocksNear(this.z0 + span * dz / 2);
   }
 
-  fill() {
-    const rocks = rocksNear(this.z0 + span * dz / 2);
-    for (let j = 0; j < span; j++) {
+  // Amortise bed queries as well as replay. On this grid, preparing
+  // twenty terrain rows costs about as much as one simulation tick.
+  prepare(time, budget) {
+    const end = Math.min(span, this.filled + 20 * budget);
+    const setup = (end - this.filled) / 20;
+    for (let j = this.filled; j < end; j++) {
       const z = (this.first + j) * dz;
       for (let i = 0; i < width; i++) {
         const x = x0 + i * dx;
         const n = j * width + i;
         let bed = bedHeight(x, z);
-        for (const rock of rocks) {
+        for (const rock of this.rocks) {
           if (Math.abs(z - rock.z) > rock.rz) continue;
           const r2 = ((x - rock.x) / rock.rx) ** 2 + ((z - rock.z) / rock.rz) ** 2;
           if (r2 < 1) bed = Math.max(bed, rock.base + rock.height * .9 * (1 - r2 ** 2));
         }
         this.bed[n] = bed;
         this.state.h[n] = Math.max(0, -bed);
-        this.state.u[n] = this.state.v[n] = this.state.breaking[n] = 0;
       }
     }
+    this.filled = end;
+    const ticks = Math.min(budget - setup, Math.round((time - this.time) / step));
+    this.advanceTo(this.time + ticks * step);
+    return setup + ticks;
   }
 
   // Linear incoming long-wave characteristic, limited in the shoals.
@@ -193,6 +200,10 @@ export class Swash {
     this.visible = [];
     this.bed = new Float64Array(size);
     this.state = fields(size);
+    // Signed cubic metres through each offshore and alongshore face
+    // since the window last moved, before taking any differences.
+    this.sea = new Float64Array(rows);
+    this.lateral = new Float64Array(rows + 1);
     this.upload = new Float32Array(size * 8);
     this.frame = this.upload.subarray(0, size * 4);
     this.surface = this.upload.subarray(size * 4);
@@ -214,11 +225,14 @@ export class Swash {
     const mix = t * t * (3 - 2 * t);
     const wanted = [[left, 1 - mix]];
     if (offset) wanted.push([left + spacing, mix]);
+    else if (frameSeconds !== undefined) wanted.push([left - spacing, 0], [left + spacing, 0]);
+    // A jump may need the right domain before the left one.
+    wanted.sort((a, b) => b[1] - a[1]);
 
     // Prepare the neighbour ahead of the transition. Direct offline
     // seeks can skip the entire preparation zone and wait for the solve.
     let budget = frameSeconds === undefined ? Infinity :
-      Math.max(1, Math.ceil(frameSeconds * 2.5 / step));
+      Math.max(1, Math.ceil(frameSeconds * 3.5 / step));
     const visible = [];
     let ready = true;
     for (const [key, weight] of wanted) {
@@ -228,12 +242,9 @@ export class Swash {
         band = new Stretch(this.modes, key - span / 2, this.startTime);
         this.bands.set(key, band);
       }
-      const behind = Math.round((this.time - band.time) / step);
-      const ticks = Math.min(budget, behind);
-      band.advanceTo(band.time + ticks * step);
-      budget -= ticks;
+      budget -= band.prepare(this.time, budget);
       if (weight) {
-        if (ticks < behind) ready = false;
+        if (band.filled < span || this.time - band.time >= step / 2) ready = false;
         visible.push({ band, weight, start: first - band.first });
       }
     }
@@ -263,14 +274,13 @@ export class Swash {
     const tick = Math.round((seconds - this.startTime) / step);
     const current = Math.round((this.time - this.startTime) / step);
     if (tick <= current) return;
-    const elapsed = (tick - current) * step;
-    for (const band of this.bands.values()) band.advanceTo(band.time + elapsed);
     this.time = this.startTime + tick * step;
+    for (const { band } of this.visible) band.advanceTo(this.time);
     this.compose();
   }
 
   advance(seconds) {
-    for (const band of this.bands.values()) band.advance(seconds);
+    for (const { band } of this.visible) band.advance(seconds);
     this.time += seconds;
     this.compose();
   }
@@ -280,13 +290,14 @@ export class Swash {
   // in the volume balance. A row change starts a new control volume.
   compose() {
     const { h, u, v, breaking } = this.state;
-    this.exchange = 0;
+    this.sea.fill(0);
+    this.lateral.fill(0);
     for (const { band, weight, start } of this.visible) {
-      const end = start + rows;
-      let flow = band.lateral[start] - band.lateral[end];
-      for (let j = start; j < end; j++) flow += band.sea[j];
-      this.exchange += weight * flow;
+      for (let j = 0; j < rows; j++) this.sea[j] += weight * band.sea[start + j];
+      for (let j = 0; j <= rows; j++) this.lateral[j] += weight * band.lateral[start + j];
     }
+    this.exchange = this.lateral[0] - this.lateral[rows];
+    for (const flow of this.sea) this.exchange += flow;
     const a = this.visible[0];
     const base = a.start * width;
     this.bed.set(a.band.bed.subarray(base, base + size));

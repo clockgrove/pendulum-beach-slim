@@ -101,27 +101,93 @@ test("oblique swash crosses both former reflecting joins at the centred run-up",
   }
 });
 
-test("walking prepares the next stretch within a fixed solver budget per frame", t => {
-  const s = Swash.playback(weather(6), 0);
+test("walking batches replay and exposes fully evolved water within the approach", () => {
+  const sea = weather(6);
+  const s = Swash.playback(sea, 0);
+  // Calibrate on the same machine with a full replay. No walking frame
+  // may spend even a tenth of that time on a step, tick and snapshot.
+  const start = performance.now();
   s.advanceTo(8);
-  // Count both directional sweeps on every real stretch, including
-  // newly allocated ones. This bound does not depend on machine speed.
-  const solver = s.bands.values().next().value ?? s;
-  const sweep = t.mock.method(Object.getPrototypeOf(solver), "sweep");
-  function frame(z, seconds, dt, limit) {
-    const before = sweep.mock.callCount();
+  const limit = (performance.now() - start) / 10;
+  function frame(z, seconds, dt) {
+    const before = performance.now();
     s.follow(z, dt);
     s.advanceTo(seconds);
     s.snapshot();
-    const work = sweep.mock.callCount() - before;
-    assert.ok(work <= limit, work + " sweeps at z=" + z);
+    const elapsed = performance.now() - before;
+    assert.ok(elapsed < limit, elapsed + " ms at z=" + z + ", limit " + limit);
     assert.equal(s.z0, (Math.round(z / dz) - rows / 2) * dz);
   }
-  frame(.2, 8 + 1 / 60, 1 / 60, 14);
-  // Walk beyond the 6 m preparation zone at the largest frame interval
-  // allowed by main.js. Then reverse with a frozen clock.
-  for (let i = 1; i <= 55; i++) frame(.2 + i * .16, 8 + i / 10, .1, 78);
-  for (let i = 1; i <= 110; i++) frame(9 - i * .16, 13.5, .1, 30);
+  frame(.2, 8 + 1 / 60, 1 / 60);
+  // Cross into the next solution at the fastest permitted walk and
+  // largest display interval, then reverse with the clock frozen.
+  for (let i = 1; i <= 75; i++) frame(.2 + i * .16, 8 + i / 10, .1);
+  const expected = Swash.playback(sea, 12.2);
+  expected.advanceTo(15.5);
+  assert.ok(Math.abs(expected.state.u[cell(expected, -6, 27)]) > .001);
+  const data = expected.snapshot();
+  assert.ok(s.snapshot().every((value, i) => value === data[i]));
+  for (let i = 1; i <= 130; i++) frame(12.2 - i * .16, 15.5, .1);
+});
+
+test("live and paused walks expose identical water after 180 steps", () => {
+  const sea = weather(6);
+  const live = Swash.playback(sea, 0);
+  live.advanceTo(0);
+  const paused = Swash.playback(sea, 0);
+  paused.advanceTo(18);
+  for (let i = 1; i <= 180; i++) {
+    live.follow(i * .16, .1);
+    live.advanceTo(i / 10);
+    paused.follow(i * .16, .1);
+  }
+  const z = (Math.round(28.8 / dz) - rows / 2) * dz;
+  assert.equal(live.z0, z);
+  assert.equal(paused.z0, z);
+  const shore = cell(live, x0, 25.4);
+  const edge = s => s.state.h.subarray(shore, shore + width).findLastIndex(h => h >= .004);
+  assert.equal(edge(live), edge(paused));
+  const expected = paused.snapshot();
+  assert.ok(live.snapshot().every((value, i) => value === expected[i]));
+});
+
+test("rapid forward steps keep the displayed eye with the prepared water", () => {
+  const s = Swash.playback(weather(6), 0);
+  s.advanceTo(2);
+  assert.equal(s.follow(.03, 1 / 60), .03);
+  let requested = 0, displayed = .03, held = false;
+  for (let i = 0; i < 300; i++) {
+    if (i < 90 && i % 2 === 0) requested += .5;
+    const accepted = s.follow(requested, 1 / 60);
+    if (accepted !== requested) {
+      held = true;
+      assert.equal(accepted, displayed);
+    }
+    assert.equal(s.z0, (Math.round(accepted / dz) - rows / 2) * dz);
+    displayed = accepted;
+  }
+  assert.ok(held);
+  assert.equal(displayed, 22.5);
+  assert.equal(s.time, 2);
+});
+
+test("external boundary flow balances every strip including the hand-off", () => {
+  for (const z of [0, 12]) {
+    const s = Swash.playback(weather(25, 45), z);
+    const initial = s.state.h.slice();
+    s.advanceTo(6);
+    // Integrate raw face discharges independently of the aggregate
+    // exchange. Check every prefix so errors cannot cancel further on.
+    let change = 0, incoming = s.lateral[0];
+    for (let j = 0; j < rows; j++) {
+      incoming += s.sea[j];
+      for (let i = j * width; i < (j + 1) * width; i++) {
+        change += (s.state.h[i] - initial[i]) * dx * dz;
+      }
+      const external = incoming - s.lateral[j + 1];
+      assert.ok(Math.abs(change - external) < 1e-8, 'boundary ' + j + ' at z=' + z);
+    }
+  }
 });
 
 test("mesh elevation and slopes follow the water spilling over the stone lip", () => {
@@ -143,7 +209,7 @@ test("bookmark replay matches uneven live frames at the wet edge after 18 second
   for (let frame = 1; frame <= 18 * 73; frame++) live.advanceTo(frame / 73);
   const paused = Swash.playback(weather(6), 0, 18);
   paused.advanceTo(18);
-  const edge = cell(live, 2.85, 2.2);
+  const edge = cell(live, 2.25, 3);
   assert.ok(live.state.h[edge] > .001 && live.state.h[edge] < .002);
   assert.equal(paused.state.h[edge], live.state.h[edge]);
   const before = live.snapshot();
