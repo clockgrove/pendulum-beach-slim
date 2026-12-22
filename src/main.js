@@ -2,7 +2,8 @@ import { cameraControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { createDepthTarget, depthFormat, scene } from "./scene.js";
 import { rocksNear } from "./terrain.js";
-import { views } from "./views.js";
+import { Swash, grid as swashGrid } from "./swash.js";
+import { eyeHeight, views } from "./views.js";
 import { conditions, grid } from "./sea.js";
 
 const canvas = document.querySelector("canvas");
@@ -64,25 +65,32 @@ async function start() {
     },
   });
   const uniform = device.createBuffer({
-    size: 96,
+    size: 112,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const rockBuffer = device.createBuffer({
     size: 80 * 32,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
-  let section, count = 0;
+  const bookmark = frozen ? Number(params.get("t")) : 0;
+  const swash = Swash.playback(weather, (preset.z ?? 0) + (offset - 1) * 7.31, bookmark);
+  const waterBuffer = device.createBuffer({
+    size: swash.upload.byteLength,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  const waterEntry = { binding: 2, resource: { buffer: waterBuffer } };
+  let section, rocks = [];
   const group = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: uniform } },
-      { binding: 1, resource: { buffer: rockBuffer } },
+      { binding: 1, resource: { buffer: rockBuffer } }, waterEntry,
     ],
   });
 
   const seaGroup = device.createBindGroup({
     layout: ocean.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniform } }],
+    entries: [{ binding: 0, resource: { buffer: uniform } }, waterEntry],
   });
 
   function drawSea(pass, sectors, rings) {
@@ -91,13 +99,12 @@ async function start() {
     pass.draw(2 * (sectors + 1), rings);
   }
 
-  function uniforms(width, height, seconds, view) {
-    const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
+  function uniforms(width, height, seconds, view, dt) {
+    const along = swash.follow((preset.z ?? 0) + view.z + (offset - 1) * 7.31, dt);
     const next = Math.round(along / 4) * 4;
     if (!benchmark && section !== next) {
       section = next;
-      const rocks = rocksNear(section);
-      count = rocks.length;
+      rocks = rocksNear(section);
       device.queue.writeBuffer(rockBuffer, 0, new Float32Array(rocks.flatMap(r =>
         [r.x, r.base + .36 * r.height, r.z, r.height, r.rx, .64 * r.height, r.rz, 0])));
     }
@@ -110,11 +117,11 @@ async function start() {
     // original one-seed phase relative to the terrain for every seed.
     return new Float32Array([width, height, seconds, offset,
       view.yaw + (preset.yaw ?? 0), view.pitch + (preset.pitch ?? -.09) + .09,
-      (preset.y ?? 1.65) * view.height / 1.65, along,
+      eyeHeight(preset, view.height, along, rocks), along,
       x, zoom, weather.sun, weather.light,
       weather.wind, weather.angle, ...grid(width, height),
-      x, 1, preset.daylight ?? 0, count,
-      ...sun, preset.exposure ?? 1]);
+      x, 1, preset.daylight ?? 0, rocks.length,
+      ...sun, preset.exposure ?? 1, swash.z0, 0, 0, 0]);
   }
 
   if (benchmark) {
@@ -130,7 +137,7 @@ async function start() {
     return timestamps;
   }
   const quality = new Quality(displayInterval(await unloadedFrames(13)), isSoftware(adapter));
-  const camera = cameraControls(canvas, weather);
+  const camera = cameraControls(canvas, weather, preset.crouch);
   let remeasure = false, measuringCost = false, lastCost = -Infinity;
   select.disabled = quality.software;
   select.onchange = () => {
@@ -186,8 +193,15 @@ async function start() {
     const height = Math.max(1, Math.round(canvas.clientHeight * scale));
     const dt = Math.min(ms / 1000, 0.1);
     const view = camera(dt);
-    seconds = frozen ? Number(params.get("t")) : seconds + dt;
-    const data = uniforms(width, height, seconds, view);
+    seconds = frozen ? bookmark : seconds + dt;
+    // Let the browser process input between batches for distant bookmarks.
+    if (seconds - swash.time > .25) {
+      swash.advanceTo(swash.time + .25);
+      previous = undefined;
+      requestAnimationFrame(frame);
+      return;
+    }
+    const data = uniforms(width, height, seconds, view, dt);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
       if (!depth || canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
@@ -196,6 +210,10 @@ async function start() {
         depth = createDepthTarget(device, width, height);
       }
       previousData = data;
+      swash.advanceTo(seconds);
+      swash.snapshot();
+      device.queue.writeBuffer(waterBuffer, 0, swash.upload);
+      window.beachSwash = { ...swashGrid, z0: swash.z0, time: seconds, data: swash.frame };
       device.queue.writeBuffer(uniform, 0, data);
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({

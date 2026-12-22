@@ -110,7 +110,7 @@ async function run(code, rock) {
   });
   const size = (9 + 5 * 64) * 16;
   const buffer = (size, usage) => device.createBuffer({ size, usage });
-  const frame = buffer(96, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+  const frame = buffer(112, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
   const rocks = buffer(32, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
   device.queue.writeBuffer(rocks, 0, new Float32Array(rock));
   const output = buffer(size, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
