@@ -129,7 +129,8 @@ async function start() {
       x, 1, preset.daylight ?? 0, rocks.length,
       ...sun, preset.exposure ?? 1,
       weather.heightFraction, cloudModes.indexOf(weather.clouds),
-      frozen || benchmark ? seconds * weather.wind : travel, swash.z0]);
+      frozen || benchmark ? seconds * weather.wind : travel, swash.z0,
+      preset.haze ?? 0, 0, 0, 0]);
   }
 
   if (benchmark) {

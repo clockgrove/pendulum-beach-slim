@@ -1,4 +1,4 @@
-Each photograph in reference/ is under the licence its row in reference/SOURCES.md names, credited there to its author and source. The comparison docs/foam-pair.png reproduces reference/swash-foam.jpg twice under CC0 1.0.
+Each photograph in reference/ is under the licence its row in reference/SOURCES.md names, credited there to its author and source. The comparison docs/foam-pair.png reproduces reference/swash-foam.jpg twice under CC0 1.0. The left side of docs/mirror/pair.png reproduces reference/wet-sand-sheen.jpg by בר under CC BY-SA 3.0. The right side is an MIT-licensed render.
 
 CC0 1.0       https://creativecommons.org/publicdomain/zero/1.0/
 CC BY 2.0     https://creativecommons.org/licenses/by/2.0/

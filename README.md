@@ -151,3 +151,26 @@ paused links, follow a shadow from sea to sand, and capture the five default vie
 photographic studies in `.gpu-capture/weather/`. Pass `controls`, `shadows` or one or more
 study names for a subset. The studies use `?t=12&seed=1&study=` followed by `dusk`, `clouds`,
 `overcast` or `wind`. The aerial view looks down through the same cloud layer seen from the beach.
+
+## Backwash and drainage
+
+[Look down the strand](index.html?study=mirror) or freeze the
+[cloud reflection at 15 seconds](index.html?study=mirror&t=15).
+Each solver cell records the last time the sheet reached the nominal 4 mm
+contact line. Over six seconds without another wash, the continuous film
+breaks up and the dark grains lighten. Moving along the beach or reopening
+a bookmark replays that history with the water.
+
+Run `node scripts/mirror.mjs` on the GPU capture machine. It prints the output
+directory, checks the [mirror targets](docs/LOOK.md) and follows the same
+patch through [retreat](docs/mirror/retreat.png), [gloss](docs/mirror/fresh.png),
+[drainage](docs/mirror/draining.png) and [dry sand](docs/mirror/dry.png).
+It also checks the wet sand at 10 seconds in the swash view. Compare the
+[clear sun glint](docs/mirror/clear.png) with the [overcast reflection](docs/mirror/overcast.png)
+below the rocks. The sky stays visible when the glint disappears.
+
+In the [full-size comparison](docs/mirror/pair.png), the render on the right
+has a rockier horizon and a narrower mirror. The cloud breaks into sharper
+streaks, with larger pebbles and fewer foam beads than in the photograph.
+The exposed sand is cooler and the water to the right is more golden.
+See [credits](CREDITS.md) for the photograph.

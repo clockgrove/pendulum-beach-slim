@@ -22,7 +22,7 @@ export function createDepthTarget(device, width, height) {
   };
 }
 
-export const frameBytes = 28 * Float32Array.BYTES_PER_ELEMENT;
+export const frameBytes = 32 * Float32Array.BYTES_PER_ELEMENT;
 
 export const scene = /* wgsl */ `
 struct Frame {
@@ -33,6 +33,7 @@ struct Frame {
   across: f32, seed: f32, day: f32, count: f32,
   studySun: vec3f, exposure: f32,
   sunHeight: f32, clouds: f32, travel: f32, z0: f32,
+  haze: f32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -108,6 +109,17 @@ fn skyAt(o: vec3f, ray: vec3f, pixel: f32) -> vec3f {
     let cloud = detail(uv*vec2f(.55,1.6)+frame.skySeed);
     let veil = smoothstep(.47,.84,cloud)*smoothstep(.055,.27,y);
     color = mix(color,vec3f(1.,.91,.82),veil*.22);
+  }
+  // Warm low cloud seen through coastal haze, shared by direct and reflected rays.
+  if (frame.haze>0.) {
+    let layer = ray.xz / max(.035,y) + vec2f(.2,-.74);
+    let wisps = detail(layer*vec2f(3.5,5.4)+frame.skySeed);
+    let bank = detail(layer*vec2f(.76,1.22)+.36*wisps+frame.skySeed);
+    let cover = smoothstep(.635,.702,.71*bank+.29*wisps)*smoothstep(.105,.245,y);
+    let air = mix(vec3f(.96,.915,.826),vec3f(.395,.55,.69),smoothstep(.01,.34,y));
+    let lit = vec3f(1.18,1.018,.765)*(.89+.19*wisps);
+    color = mix(color,mix(air+.22*halo,lit,cover),frame.haze*.87);
+    color += vec3f(.42,.31,.18)*exp(-6.*d)*frame.haze;
   }
   if (frame.light==1.) {
     color = vec3f(.87,.44,.205)+vec3f(.37,.33,.13)*exp(-4.*d);
@@ -215,10 +227,9 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
     .13*(noise(beach*610.)-.5) + .05*(detail(beach*39.)-.5);
   var ground = vec3f(0.);
   if (dry || depth<.012 || (local<1. && still<1.)) {
-    let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
-    let reflection = skyAt(o+ray*dist,vec3f(ray.x,-ray.y,ray.z),.018);
-    ground = sand(beach,wet,reflection,spread,light,false);
-    ground = mix(ground,matte,frame.day*wet);
+    let wet = sandMoisture(beach)*localWater(beach)*(1.-smoothstep(7.,7.2,beach.x));
+    waterOrigin = o+ray*dist;
+    ground = sand(beach,wet,ray,spread,light,false);
     ground = scatter(o+ray*dist,ray,dist,dist*pixel,ground,light).rgb;
     if (dry) { return surfaceLight(ground)*illumination; }
   }
