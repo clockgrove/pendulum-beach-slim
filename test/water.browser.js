@@ -49,9 +49,12 @@ fn sheetProbe(row: u32, i: u32) {
   let diffuse = frame.day*(1.-smoothstep(0.,.023,surface.y-q.y));
   let plain = sandColor+diffuse*vec3f(.075,.093,.16)*shade;
   let expected = interfaceLight(ray,n,column(plain,path),directSun(light));
-  let index = 73u+(row-1u)*64u+i;
-  samples[index] = vec4f(actual-expected,directSun(light));
-  if (row==1u) { samples[73u+3u+i] = vec4f(actual,path); }
+  let index = 9u+row*64u+i;
+  if (row==1u) {
+    samples[index] = vec4f(actual,distance(actual,expected));
+  } else {
+    samples[index] = vec4f(actual-expected,directSun(light));
+  }
 }
 
 @compute @workgroup_size(64) fn probe(@builtin(local_invocation_index) i: u32,
@@ -186,10 +189,8 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
   assert.notDeepEqual(strip(a, 0), strip(b, 0), "moving light on fixed sand");
   assert.notDeepEqual(strip(a, 2), strip(b, 2), "moving surface");
 
-  for (const channel of [0, 1, 2]) {
-    for (const error of strip(a, channel, 1).slice(0, 3)) close(error, 0, .002);
-  }
-  const [red, green, blue] = [0, 1, 2].map(c => strip(a, c, 1).slice(3, 6));
+  const [red, green, blue, error] = [0, 1, 2, 3].map(c => strip(a, c, 1).slice(0, 3));
+  assert.ok(Math.max(...error) < .002, "oblique views match the refracted bed through the column");
   assert.ok(red[0] > green[0] && green[0] > blue[0], "sand through a short oblique path");
   assert.ok(green[1] > Math.max(red[1], blue[1]), "green through the middle column");
   assert.ok(blue[2] > Math.max(red[2], green[2]), "blue through the deep column");
@@ -197,7 +198,10 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
   for (const [shadow, lit] of [[a, litA], [b, litB]]) {
     assert.deepEqual(strip(shadow, 3, 2), Array(64).fill(0), "refracted points behind the rock");
     assert.deepEqual(strip(lit, 3, 2), Array(64).fill(1), "same points with rock removed");
-    for (const excess of strip(shadow, 0, 2)) close(excess, 0, .002);
+    for (const channel of [0, 1, 2]) {
+      const excess = strip(shadow, channel, 2);
+      assert.ok(Math.max(...excess.map(Math.abs)) < .002, "only unfocused bed light in shadow");
+    }
     assert.ok(Math.max(...strip(lit, 0, 2)) > .1, "focused light reaches the visible bed");
   }
   assert.notDeepEqual(strip(litA, 0, 2), strip(litB, 0, 2), "visible threads move");
