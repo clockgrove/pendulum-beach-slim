@@ -58,7 +58,7 @@ button {
 }
 button + button { border-left: 1px solid #fff2; }
 button:not(#height) { font-size: 21px; }
-button:active, button:hover, .quality:hover { background-color: #fff2; }
+button:active, button:hover { background-color: #fff2; }
 .quality { position: relative; min-width: 146px; }
 .quality:hover { background-color: #151b22dd; }
 select {

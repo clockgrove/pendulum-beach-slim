@@ -59,3 +59,14 @@ test("manual scale persists until auto, software never leaves Low", () => {
   }
   assert.equal(isSoftware({info:{vendor:"nvidia"}}), false);
 });
+
+test("mild jitter holds steady and repeated missed refreshes step down", () => {
+  const q = new Quality(1000 / 90, false);
+  for (let i = 0; i < 450; i++) q.sample(q.interval + Math.sin(i));
+  assert.equal(q.tier, 2);
+  for (let i = 0; i < 230; i++) q.sample(q.interval * (i % 5 === 0 ? 2 : 1));
+  assert.equal(q.tier, 1);
+  q.restart();
+  drive(q, q.interval * 2, 45);
+  assert.equal(q.tier, 1);
+});

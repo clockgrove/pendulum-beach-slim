@@ -78,9 +78,9 @@ async function start() {
       }
     }
     const tier = tiers[quality.tier];
-    const label = "Auto · " + tier.name;
+    const label = quality.automatic ? "Auto · " + tier.name : "Auto";
     if (select.options[0].text !== label) select.options[0].text = label;
-    if (frozen && !submitted) timing.textContent = "Paused · " + Number(params.get("t")).toFixed(2) + " s";
+    if (frozen && !submitted) timing.textContent = "Paused";
 
     const limit = device.limits.maxTextureDimension2D;
     const scale = Math.min(devicePixelRatio, limit / canvas.clientWidth,

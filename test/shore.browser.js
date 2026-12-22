@@ -57,12 +57,26 @@ async function smoke() {
   check(height.textContent === "Stand" && pixels(canvas) !== original, "crouch");
   win.dispatchEvent(new KeyboardEvent("keydown", {code:"KeyC"}));
   check(height.textContent === "Crouch", "stand");
+  while (pixels(canvas) !== original) await wait();
+  async function hold(code) {
+    win.dispatchEvent(new KeyboardEvent("keydown", { code }));
+    await wait();
+    await wait();
+    win.dispatchEvent(new KeyboardEvent("keyup", { code }));
+  }
+  await hold("KeyW");
+  const walked = pixels(canvas);
+  check(walked !== original, "walk along shore");
+  await hold("ArrowRight");
+  check(pixels(canvas) !== walked, "look around");
   const live = await open("");
   const first = pixels(live);
   await wait();
   await wait();
   check(pixels(live) !== first, "live water is still");
-  check(win.document.querySelector("#timing").textContent.includes("fps"), "frame timing");
+  const quality = win.document.querySelector("select");
+  check(quality.disabled && quality.selectedOptions[0].text === "Auto · Low", "software lock");
+  check(/^\d+ fps · \d+\.\d ms$/.test(win.document.querySelector("#timing").textContent), "frame timing");
 }
 
 test("WebGPU shore renders live, freezes reproducibly and responds to controls", {timeout: 60000}, async t => {
@@ -84,7 +98,12 @@ test("WebGPU shore renders live, freezes reproducibly and responds to controls",
       }
       res.setHeader("content-type", file.endsWith(".js") ? "text/javascript" :
         file.endsWith(".css") ? "text/css" : "text/html");
-      res.end(await readFile(file));
+      try {
+        res.end(await readFile(file));
+      } catch (error) {
+        res.writeHead(404).end();
+        result.reject(error);
+      }
     }
   });
   server.listen(0, "127.0.0.1");
@@ -96,7 +115,7 @@ test("WebGPU shore renders live, freezes reproducibly and responds to controls",
   const installed = process.env.PLAYWRIGHT_BROWSERS_PATH;
   const shell = installed && globSync(installed + "/chromium_headless_shell-*/**/chrome-headless-shell")[0];
   const profile = await mkdtemp(tmpdir() + "/beach-");
-  t.after(() => rm(profile, { recursive: true, force: true, maxRetries: 3 }));
+
   const browser = spawn(process.env.CHROME_BIN || shell || "google-chrome", [
     "--user-data-dir=" + profile, "--headless", "--no-sandbox", "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader",
     "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface",
@@ -108,6 +127,7 @@ test("WebGPU shore renders live, freezes reproducibly and responds to controls",
   browser.on("exit", code => result.reject(new Error("Browser exited " + code + log)));
   t.after(async () => {
     if (browser.kill()) await once(browser, "exit");
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   });
   assert.equal(await result.promise, "ok", log);
 });
