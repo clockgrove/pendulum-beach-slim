@@ -227,7 +227,10 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,1./focal());
   }
-  let opacity = smoothstep(.2,3.,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
+  // Let the bed show through the wash. At grazing incidence the
+  // displaced wave silhouettes should take over sooner.
+  let offshore = mix(3.,9.,smoothstep(.08,.58,-ray.y));
+  let opacity = smoothstep(.2*offshore,offshore,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
   return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity);
 }
 `;

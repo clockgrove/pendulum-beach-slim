@@ -61,7 +61,7 @@ fn rockHit(o: vec3f, ray: vec3f, limit: f32) -> vec2f {
 // Project the finite solar disc into each blocker's local coordinates.
 // Farther blockers subtend less of the disc. A second term closes the
 // narrow skylight gap around the base even on the sunlit side.
-fn visibility(p: vec3f, receiver: i32) -> f32 {
+fn rockLight(p: vec3f, receiver: i32) -> f32 {
   var light = 1.;
   for (var i=0; i<i32(frame.count); i++) {
     if (i==receiver) { continue; }
@@ -75,7 +75,11 @@ fn visibility(p: vec3f, receiver: i32) -> f32 {
     let contact = smoothstep(.78,1.38,length(u));
     light = min(light,mix((.12+.88*shadow)*(.47+.53*contact),1.,rockFade(rock.center)));
   }
-  return mix(light,1.,frame.day*.64);
+  return light;
+}
+
+fn visibility(p: vec3f, receiver: i32) -> f32 {
+  return mix(rockLight(p,receiver),1.,frame.day*.64);
 }
 
 fn colony(p: vec2f, base: vec3f, light: f32) -> vec3f {

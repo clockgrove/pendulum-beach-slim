@@ -1,6 +1,10 @@
 // Position (metres), orientation (radians), focal length in frame heights,
 // direction to the sun, diffuse daylight fraction and exposure.
 export const views = {
+  caustics: {
+    x: -1.02, y: .22, z: .7, yaw: -.86, pitch: -1.37, focal: .51,
+    sun: [.36, .79, .49], daylight: .55,
+  },
   inland: { x: .38, y: 1.65, z: 10.2, yaw: 1.45, pitch: -.45 },
   ripples: {
     x: 5.932, y: .783, z: 3.009, yaw: .021, pitch: -.568, focal: 1.08,

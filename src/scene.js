@@ -2,6 +2,7 @@ import { bedShader } from "./terrain.js";
 import { ground } from "./ground.js";
 import { stone } from "./stone.js";
 import { scatter } from "./scatter.js";
+import { water } from "./water.js";
 import { ocean } from "./sea.js";
 
 export const depthFormat = "depth32float";
@@ -167,20 +168,21 @@ fn distant(ray: vec3f) -> vec3f {
 }
 
 ${ocean}
+${water}
 
 fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let t = frame.time;
   let beach = o.xz+ray.xz*dist;
   let seaDistance = o.y/max(.0001,-ray.y);
   let p = o.xz+ray.xz*seaDistance;
-  if (p.x < -3.) { return distant(ray); }
+  if (p.x < -10.) { return distant(ray); }
   let footprint = min(dist,seaDistance)*pixel;
   let spread = footprint/max(.04,-ray.y);
   let grain = detail(beach*vec2f(.7,.36));
   let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
   let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
   let light = visibility(o+ray*min(dist,seaDistance),-1);
-  var ground = sand(beach,wet,reflection,spread,light);
+  var ground = sand(beach,wet,reflection,spread,light,false);
   if (dist*pixel<.01 && beach.x>-.6) {
     ground = scatter(o,ray,dist,dist*pixel,ground,light);
   }
@@ -190,20 +192,13 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
            + .23*(detail(p*3.)-.5);
   let depth = edge-select(p.x,beach.x,dist<seaDistance);
   let aa = max(.004,footprint*1.1);
-  let slopes = ripples(origin()+ray.xz*seaDistance,spread);
-  var sea = lighting(ray,slopes,0.,spread);
-  if (frame.studySun.y > 0.) {
-    let normal = normalize(vec3f(-slopes.x,1.,-slopes.y));
-    let facing = saturate(dot(normal,-ray));
-    let across = distance(normalize(ray.xz+vec2f(.00001)),normalize(sun.xz));
-    let lane = exp(-pow(across/(.035-.17*ray.y),2.));
-    sea *= 1.-lane*vec3f(.01,.12,.35);
-    let alignment = vec2f(across,(-ray.y-sun.y)*.45) + slopes*vec2f(.18,.31);
-    let sparkle = exp(-dot(alignment,alignment)*1450.);
-    sea += vec3f(1.,.58,.16)*(lane*(.48+facing*.69)+sparkle*1.65);
-  }
-  sea = mix(sea,distant(ray),smoothstep(40.,120.,seaDistance/frame.eye))*(.51+.49*light);
-  let sheet = mix(ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),saturate(dot(ray,sun))), sea, smoothstep(.0,2.3,depth));
+  if (depth < -aa-.12) { return ground; }
+  // The run-up follows the beach slope until it joins still water.
+  let height = mix(bed(p)+bedSlope*max(0.,depth),0.,smoothstep(.1,1.8,depth));
+  let surface = o+ray*min(dist,seaDistance-height/max(.18,-ray.y));
+  var sheet = shallow(surface,ray,spread);
+  sheet = mix(sheet,distant(ray),max(smoothstep(7.,10.,-p.x),
+    smoothstep(40.,120.,seaDistance/frame.eye)));
   var color = mix(ground,sheet,smoothstep(-aa,aa,depth));
 
   // Broken wave crests run obliquely into the thin leading edge.

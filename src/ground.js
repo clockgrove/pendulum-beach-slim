@@ -24,7 +24,7 @@ fn sandNormal(p: vec2f, pixel: f32) -> vec3f {
   return normalize(mix(n/.004,vec3f(-bedSlope,1,0),smoothstep(.014,.07,pixel)));
 }
 
-fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32) -> vec3f {
+fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32, submerged: bool) -> vec3f {
   let normal = sandNormal(p,footprint);
   let drift = detail(p*vec2f(.8,.36));
   let streaks = noise(p*vec2f(9.,1.5)+drift*4.);
@@ -46,6 +46,13 @@ fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32) -> vec
   let fines = (noise(p*185.)-.5)*.118+(noise(p*74.)-.5)*.066;
   let mottled = wet*(fines+.09*(pits-.5))*(1.-smoothstep(.006,.037,footprint));
   let specks = smoothstep(.72,.88,noise(p*111.))*(1.-smoothstep(.001,.005,footprint));
+  if (submerged) {
+    // The specular interface is now above us. Keep the mineral streaks,
+    // coarse grains and bits of dark shell, without wet sand's sky gloss.
+    let base = mix(vec3f(.51,.38,.26),vec3f(.57,.514,.448),sun.y);
+    let mineral = base*(.83+.17*drift+.13*streaks)+texture+mottled-.19*specks;
+    return mineral * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
+  }
   let color = mix(tint*(.88+.18*drift)+texture-.19*specks*(1.-smoothstep(4.6,5.25,p.x)),reflected,gloss)+mottled;
   return color * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
 }
