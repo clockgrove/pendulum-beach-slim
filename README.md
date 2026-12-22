@@ -44,8 +44,9 @@ node scripts/gpu-capture.mjs --out .gpu-capture/shots --ready "window.beachReady
 Use Node 26 and run `npm ci` then `npm test` for the fast suite. It runs the shore quality checks
 (`test/*.test.js`) and the photographic study checks (`test/*.test.mjs`) without a browser.
 
-The merge queue also runs `npm run test:full` for `test/*.browser.js`. This renders a small page
-on SwiftShader using a local Chromium headless shell
+The merge queue also runs `npm run test:full` for `test/*.browser.js`. It runs one file at a time
+so separate Chromium processes do not compete for CPU while initializing SwiftShader.
+These tests use a local Chromium headless shell
 under `PLAYWRIGHT_BROWSERS_PATH` or the runner's Google Chrome. Set `CHROME_BIN` to override the executable.
 The browser opens only the test server on loopback.
 
@@ -88,10 +89,27 @@ semi-axes `rx, rz`, bed elevation `base`, relief `height` and crest bound `top`.
 enclose the rendered cuts and pits. The list covers centres within 44 m either way along shore.
 
 Append `&clean` to a paused link for an unobstructed view or `&study=ripples` for a close view.
-The standing view across the beach is `inland`. The other presets are `rocks`, `intertidal`, `pebbles` and `strand`. Each selects a position,
+The standing view across the beach is `inland`. The other terrain presets are `rocks`, `intertidal`, `pebbles` and `strand`. Each selects a position,
 lens and lighting in the same scene. Run `node scripts/beach-studies.mjs` with the GPU service to
 capture the opening view and all five studies into `.gpu-capture/beach/` and check every target.
 Supply space-separated study names to inspect a subset.
+
+### Clear water
+
+[Look down into the wash](index.html?t=12&study=caustics) from a 22 cm crouch.
+Remove `t=12` to see the light move. The wind ripples bend the view of the bed
+and distort a moving network of light projected back toward the sun. Rock
+shadows remove the focused light while leaving the ambient light on the sand.
+The length of the refracted ray controls absorption and the shift from sand
+through green to blue. The displaced sea takes over as the bed disappears.
+
+Reproduce the [crouched](docs/frames/caustics.png) and [along-shore](docs/frames/along-shore.png)
+frames with the GPU service and check the [photographic targets](docs/LOOK.md).
+
+```sh
+node scripts/gpu-capture.mjs --out .gpu-capture/water --ready "window.beachReady" "/index.html?t=12&study=caustics@1920x1080" "/index.html?t=12&clean@1920x1080"
+node scripts/look.mjs measure caustics .gpu-capture/water/00-1920x1080.png
+```
 
 ## Weather studies
 
