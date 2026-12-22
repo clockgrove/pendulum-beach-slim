@@ -13,6 +13,12 @@ The first prints JSON. Read each row as target ± tolerance in the given unit, t
 
 The second writes a **new** PNG. Open at 100% and pan. The photo is on the left and the untouched frame on the right, aligned at the top with transparent padding underneath the shorter image. Check the silhouette, variation and direction of the features as well as their sizes. A repeated pattern can pass the numbers and still look wrong. For scene review use full-size [GPU captures](../AGENTS.md) for each device and inspect motion separately.
 
+The [full-size foam example](foam-pair.png) puts the study beside a PNG decoded from the same photo. The two sides should be identical. To reproduce it, generate that PNG and run the commands above.
+
+```sh
+node --input-type=module -e "import sharp from 'sharp'; await sharp('reference/swash-foam.jpg').png().toFile('frame.png')"
+```
+
 ## Field guide
 
 [studies.json](studies.json) is the numeric part of this spec and the input to both commands. Each study gives the exact file and dimensions, owner, sample boxes, measured values, tolerances and detection parameters. [Sources and licences](../reference/SOURCES.md) travel with the photos.
@@ -33,6 +39,9 @@ The second writes a **new** PNG. Open at 100% and pan. The photo is on the left 
 | [overcast](../reference/overcast.jpg) | Diffuse sky and water | Crouch to water level. Check the height of the dark breaker between the flat grey sky and the near sheet. |
 | [wind](../reference/wind.jpg) | Wind and spray | Look across the ledges. Compare the spray plume and short whitecaps behind it, then check the wash spilling through the rocks. |
 | [strand](../reference/strand.jpg) | Shell detail | Look straight down. Compare the lit band of the central shell with the dark gaps, ridges and overlapping edges. |
+| [pebbles](../reference/pebbles.jpg) | Sand inclusions | Look down the beach. Check the width of the dark core of the blue stone in the lower centre-left and the way its outline disappears into sand. |
+| [intertidal](../reference/intertidal.jpg) | Rock encrustation | Inspect the lower left. Follow the spacing of lit barnacle lips across the rock and compare with the glossy olive wrack above. Ignore the feather. |
+| [storm](../reference/storm.jpg) | Rough offshore sea | Look past the rocks to the breaking crest against the squall. Check the depth of the white water and the irregular succession of peaks behind it. |
 
 ## Measurement recipe
 
