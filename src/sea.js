@@ -99,15 +99,15 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   // On the outer sand bar the crest steepens, outruns its foot and
   // spills in sections along the wavefront.
   let bar = smoothstep(7.,13.,-p.x)*(1.-smoothstep(22.,33.,-p.x));
-  let shoal = bar*smoothstep(5.,10.,frame.wind)*far*near;
+  let shoal = bar*smoothstep(6.,9.,frame.wind)*(1.-.78*smoothstep(10.,17.,frame.wind))*far*near;
   let phase = p.x*.42-1.57*frame.time+.13*sin(.67*p.y)+.11*sin(p.y*1.86);
   let crown = pow(.5+.5*cos(phase+1.54),4.);
-  let height = shoal*(1.65*crown-.14);
+  let height = shoal*(1.38*crown-.14);
   let face = smoothstep(-.1,.48,-sin(phase+1.54));
   let front = shoal*smoothstep(.02,.64,crown);
   var v: Surface;
   v.shoal = vec2f(front,face);
-  v.offset = vec3f(delta.x,w.x*(1.-.82*shoal)+height-frame.eye,delta.y);
+  v.offset = vec3f(delta.x,max(.044*p.x,w.x*(1.-.82*shoal)+height)-frame.eye,delta.y);
   v.slope = w.yz;
   v.swell = w.w;
   let basis = camera();
@@ -246,9 +246,9 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   if (wall>0.) {
     let steepness = smoothstep(.05,.66,wall+.16*(curl-.5));
     let spill = detail(vec2f(p.y*.18,p.x*.075-frame.time*.11));
-    let cascade = smoothstep(.45,.58,spill+.09*(turbulence-.5)+.09*(wall-.5));
-    let face = vec3f(.077,.203,.164)*(.64+.66*curl+.21*white);
-    let lip = mix(face,foam,cascade);
+    let cascade = 1.-smoothstep(.405,.535,spill+.14*(turbulence-.5)-.1*(wall-.5));
+    let face = vec3f(.012,.235,.15)*(.64+.66*curl+.21*white);
+    let lip = mix(face,foam*vec3f(.97,1.,1.06),cascade);
     color = mix(color,lip,steepness*(.92+.08*v.shoal.y));
   }
   let eye = vec3f(frame.x,frame.eye,frame.along);
@@ -257,9 +257,9 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   if (frame.eye>cloudBase) {
     // At altitude unresolved wavelets merge into a softly reflecting surface.
     let marine = smoothstep(68.,220.,frame.eye);
-    let mist = exp(-4.*abs(ray.y));
-    let water = vec3f(.472,.476,.5)+vec3f(.23,.3,.37)*mist+.048*(foamGroup-.5);
-    let aerial = water*mix(vec3f(1.),vec3f(.763,.888,.997),cover(world));
+    let mist = exp(-5.*abs(ray.y));
+    let water = vec3f(.472,.476,.5)+vec3f(.23,.37,.5)*mist+.048*(foamGroup-.5);
+    let aerial = water*mix(vec3f(1.),vec3f(.77,.883,.969),cover(world));
     color = vapour(mix(color,surfaceLight(aerial),marine),eye,ray);
   }
   if (ray.y > -.044 && ray.y < .29) {

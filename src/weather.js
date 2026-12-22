@@ -17,10 +17,14 @@ fn density(uv: vec2f) -> f32 {
   return detail(uv+.29*swirl)+.14*(swirl-.5);
 }
 
+fn cloudThreshold() -> f32 {
+  return .47+.065*smoothstep(.15,.72,sunlight().y);
+}
+
 fn cover(p: vec3f) -> f32 {
   if (frame.clouds!=1.) { return grey(); }
   let uv = cloudPoint(p,sunlight());
-  return smoothstep(.45,.61,density(uv));
+  return smoothstep(.0,.115,density(uv)-cloudThreshold());
 }
 
 fn cloudLight(p: vec3f) -> vec3f {
@@ -49,21 +53,22 @@ fn vapour(base: vec3f, origin: vec3f, ray: vec3f) -> vec3f {
     let stratus = (thickness-.5)*.24+.042*alignment;
     return base + stratus*haze*(1.-.48*dusk());
   }
-  let alpha = smoothstep(.47,.60,thickness);
+  let alpha = smoothstep(.0,.13,thickness-cloudThreshold());
   let upwind = density(uv+.095*sun.xz);
   let edge = saturate(.44+(field-upwind)*3.6+(wisps-.5)*.72);
   let lining = pow(alignment,9.)*(1.-smoothstep(.48,.625,thickness));
   let warm = 1.-smoothstep(.1,.56,sun.y);
-  let shade = mix(vec3f(.62,.666,.731),vec3f(.32,.296,.355),warm);
+  let shade = mix(vec3f(.639,.663,.694),vec3f(.32,.296,.355),warm);
   let lit = mix(vec3f(1.,.998,.96),vec3f(1.,.695,.438),warm);
   let bounce = mix(shade,lit,edge*(1.-.48*warm));
   let tint = bounce*mix(vec3f(1.),vec3f(.68,.57,.65),dusk());
-  return mix(base,tint+lining*vec3f(.99,.69,.35),haze*alpha);
+  let distanceFade = mix(haze,smoothstep(.04,.45,elevation)*.84,step(cloudBase,origin.y));
+  return mix(base,tint+lining*vec3f(.99,.69,.35),distanceFade*alpha);
 }
 
 fn evening(ray: vec3f, d: f32) -> vec3f {
   let y = max(0.,ray.y);
-  let zenith = mix(vec3f(.51,.596,.635),vec3f(.21,.382,.49),smoothstep(.23,.81,y));
+  let zenith = mix(vec3f(.412,.602,.677),vec3f(.21,.382,.49),smoothstep(.23,.81,y));
   let air = mix(vec3f(.28,.274,.31),zenith,1.-exp(-8.*y));
   let sunward = exp(-3.6*d);
   let glow = vec3f(.64,.235,.058)*sunward + vec3f(.36,.41,.183)*exp(-8.*d);
@@ -88,12 +93,13 @@ struct Spray {
   let anchor = vec3f(base.x,0.,base.y);
   let impulse = smoothstep(11.,19.,frame.wind)*smoothstep(.45,2.,-base.x);
   let age = fract((frame.time-base.x*.22+base.y*.06)*.32);
+  let reach = smoothstep(.08,.6,rock.height);
   let lift = 4.*age*(1.-age);
   let radius = min(1.,rock.height);
-  let size = impulse*radius*(1.-rockFade(rock.center));
+  let size = impulse*reach*radius*(1.-rockFade(rock.center));
   let basis = camera();
-  let drift = wind*uv.y*(age-.3)*1.8;
-  let point = anchor + size*(basis[0]*uv.x*1.65+vec3f(drift.x,uv.y*3.4*lift,drift.y));
+  let drift = wind*uv.y*(age-.45)*3.2;
+  let point = anchor + size*(basis[0]*uv.x*3.5+vec3f(drift.x,uv.y*4.3*lift,drift.y));
   let local = (point-vec3f(frame.x,frame.eye,frame.along))*basis;
   var v: Spray;
   v.position = vec4f(local.xy*2.*focal()/frame.size,nearPlane,local.z);
@@ -110,10 +116,10 @@ struct Spray {
   let curl = detail(q);
   let mist = detail(q*4.+curl*3.);
   let drops = noise(q*104.);
-  let radius = length(vec2f(uv.x*(1.9-.58*uv.y),uv.y-.33));
-  let body = .44-radius+.44*(curl-.5)+.29*(mist-.5)+.14*(drops-.5);
-  let opacity = smoothstep(-.19,.055,body)*smoothstep(0.,.13,age)*
-    (1.-smoothstep(.59,1.,age))*smoothstep(0.,.09,uv.y);
+  let radius = length(vec2f(uv.x*(1.86-.86*uv.y),uv.y-.34));
+  let body = .405-radius+.54*(curl-.5)+.36*(mist-.5)+.27*(drops-.5);
+  let opacity = smoothstep(-.19,.055,body)*smoothstep(.12,.3,age)*
+    (1.-smoothstep(.46,.73,age))*smoothstep(0.,.09,uv.y);
   let sunward = dot(camera()[0],sunlight());
   let amber = vec3f(1.,.896,.684);
   let light = mix(vec3f(.73,.81,.95),amber,beam()*saturate(.6+sunward*uv.x));
