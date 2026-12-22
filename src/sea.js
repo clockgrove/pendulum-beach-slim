@@ -289,7 +289,7 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   // At grazing incidence waves obscure the bed sooner. Wind-driven
   // breakers entrain air and carry the opaque surf closer to shore.
   let offshore = mix(3.,9.,smoothstep(.08,.58,-ray.y));
-  let wash = mix(vec2f(.2*offshore,offshore),vec2f(.2,3.),strongWind);
+  let wash = mix(vec2f(.2*offshore,offshore),vec2f(.2,1.8),strongWind);
   let opacity = smoothstep(wash.x,wash.y,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
   return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity);
 }
