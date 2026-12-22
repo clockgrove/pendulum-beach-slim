@@ -11,15 +11,3 @@ path = "reference/*.jpg"
 precedence = "override"
 SPDX-FileCopyrightText = "The photographers named in reference/SOURCES.md"
 SPDX-License-Identifier = "LicenseRef-reference-photos"
-
-[[annotations]]
-path = "docs/foam-pair.png"
-precedence = "override"
-SPDX-FileCopyrightText = "Alabama Extension (ACES, Justin Miller)"
-SPDX-License-Identifier = "LicenseRef-reference-photos"
-
-[[annotations]]
-path = "docs/mirror/pair.png"
-precedence = "override"
-SPDX-FileCopyrightText = ["בר (photograph)", "2026 Kirk Marple (render)"]
-SPDX-License-Identifier = "LicenseRef-reference-photos"
