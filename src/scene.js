@@ -269,7 +269,7 @@ struct ShorePixel {
       // A fading outcrop must also stop occluding the sea pass. Carry
       // its depth back towards the bed as it leaves the rock window.
       let fade = rockFade(rocks[u32(hit.y)].center);
-      solidDistance = mix(hit.x,dist,fade);
+      solidDistance = mix(hit.x,dist,smoothstep(0.,.72,fade));
       let rock = surfaceLight(rockColor(q,ray,i32(hit.y),hit.x*pixel))*cloudLight(q);
       // Absorb light through the shallow sheet down to the submerged foot.
       let transmittance = exp(14.*min(0.,q.y)/max(.2,-ray.y));
