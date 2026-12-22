@@ -210,9 +210,9 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   sea = mix(sea,distant(ray),smoothstep(40.,120.,seaDistance/frame.eye))*(.51+.49*light);
   let shallow = ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),saturate(dot(ray,sun)));
   let undulation = gradient(q*vec2f(21.,9.) - frame.time*.37);
-  let ripple = gradient(q*vec2f(97.,64.) + undulation*.75 - frame.time*.82);
+  let ripple = gradient(q*vec2f(176.,84.) + undulation*.75 - frame.time*.82);
   let diffuse = mix(matte*.93,vec3f(.338,.346,.322),smoothstep(.004,.052,depth))
-    + .036*undulation.x + .031*ripple.y + .051*(detail(q*217.)-.5) + .082*(detail(q*4.)-.5);
+    + .042*undulation.x + .053*ripple.y + .051*(detail(q*217.)-.5) + .082*(detail(q*4.)-.5);
   let film = mix(mix(shallow,diffuse,frame.day),sea,smoothstep(.067,.18,depth));
   let background = mix(ground,sea,1.-smoothstep(-.6,.04,q.x));
   return mix(background,wash(q,sample,film,ground,spread,light),localWater(q));
