@@ -106,7 +106,7 @@ fn sky(o: vec3f, ray: vec3f, pixel: f32) -> vec3f {
     color = mix(color,vec3f(1.,.91,.82),veil*.22);
   }
   if (frame.light==1.) {
-    color = vec3f(.87,.51,.23)+vec3f(.37,.33,.13)*exp(-4.*d);
+    color = vec3f(.87,.44,.205)+vec3f(.37,.33,.13)*exp(-4.*d);
     color += vec3f(1.,.77,.43)*exp(-30.*d);
   }
   if (frame.light==2.) {
