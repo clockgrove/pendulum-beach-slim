@@ -131,7 +131,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let footprint = min(dist,seaDistance)*pixel;
   let spread = footprint/max(.04,-ray.y);
   let grain = detail(beach*vec2f(.7,.36));
-  let wet = 1.-smoothstep(.65,4.7,beach.x+1.4*(grain-.5));
+  let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
   let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
   let light = visibility(o+ray*min(dist,seaDistance),-1);
   var ground = sand(beach,wet,reflection,spread,light);

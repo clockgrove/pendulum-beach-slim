@@ -29,7 +29,9 @@ fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32) -> vec
   let drift = detail(p*vec2f(.8,.36));
   let streaks = noise(p*vec2f(9.,1.5)+drift*4.);
   let pits = detail(p*vec2f(38.,57.));
-  let sunward = smoothstep(-.03,.31,dot(normal,sun));
+  // At grazing sun angles the lee face falls into shadow even for
+  // small changes in slope. Keep that contrast at standing height.
+  let sunward = smoothstep(-.03,min(.31,.035+sun.y*1.35),dot(normal,sun));
   let dry = mix(vec3f(.315,.261,.213),vec3f(.55,.425,.281),sunward);
   let daylight = vec3f(.756,.739,.719)*(.84+.2*normal.y+.1*dot(normal,sun));
   let dark = vec3f(.37,.257,.202) * (.84+.19*drift+.11*streaks);
