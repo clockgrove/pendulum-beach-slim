@@ -45,7 +45,8 @@ fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32)
       let id = hash(c);
       let pos = (c+.5+(vec2f(hash(c+33.),hash(c-9.))-.5)*.97)*size;
       let line = .5+.45*sin(pos.y*2.6+pos.x*1.34+noise(pos*1.6)*2.);
-      if (!bank && id>(.045+.55*line)*(1.-smoothstep(4.6,5.35,pos.x))) { continue; }
+      let gravel = smoothstep(2.9,4.,pos.x)*(1.-smoothstep(4.65,5.35,pos.x));
+      if (!bank && id>(.045+.55*line+.33*gravel)*(1.-smoothstep(4.6,5.35,pos.x))) { continue; }
       let isShell = bank || hash(c+49.)<.18;
       let r = size*select(.047+.354*pow(hash(c+56.),2.4),.39+.61*id,bank);
       let radius = vec3f(r,r*select(.72,.48,isShell),r*(.69+.29*hash(c+8.)));

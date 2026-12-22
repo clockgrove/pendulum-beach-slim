@@ -22,10 +22,16 @@ fn stoneField(q: vec3f, seed: f32) -> f32 {
   return d+.17*(strata(p)-.35)+.07*(strata(p*3.6)-.36)+.025*(strata(p*11.)-.5);
 }
 
+// Fade the blocker and its projection together before the moving window ends.
+fn rockFade(center: vec3f) -> f32 {
+  return smoothstep(30.,40.,distance(center,vec3f(frame.across,frame.eye,frame.along)));
+}
+
 fn rockHit(o: vec3f, ray: vec3f, limit: f32) -> vec2f {
   var hit = vec2f(limit,-1.);
   for (var i=0u; i<u32(frame.count); i++) {
     let rock = rocks[i];
+    if (rockFade(rock.center)>=1.) { continue; }
     let p = (o-rock.center)/rock.radius;
     let d = ray/rock.radius;
     let speed = length(d);
@@ -37,7 +43,9 @@ fn rockHit(o: vec3f, ray: vec3f, limit: f32) -> vec2f {
     var t = max(0.,near-sqrt(disc));
     for (var j=0; j<36; j++) {
       let f = stoneField(p+t*v,rock.center.z*3.);
-      if (f<.001) {
+      // A grazing ray can exhaust its steps tracking one fold in front
+      // of another. Close the interior at the last sample in that case.
+      if (f<.001 || (j==35 && (disc>.48 || f<.009))) {
         if (t/speed<hit.x) { hit = vec2f(t/speed,f32(i)); }
         break;
       }
@@ -63,7 +71,7 @@ fn visibility(p: vec3f, receiver: i32) -> f32 {
     let penumbra = .018+.016*t/rock.radius.y;
     let shadow = smoothstep(.87-penumbra,.87+penumbra,length(u-d*t));
     let contact = smoothstep(.78,1.38,length(u));
-    light = min(light,(.12+.88*shadow)*(.47+.53*contact));
+    light = min(light,mix((.12+.88*shadow)*(.47+.53*contact),1.,rockFade(rock.center)));
   }
   return mix(light,1.,frame.day*.64);
 }
@@ -92,7 +100,8 @@ fn colony(p: vec2f, base: vec3f, light: f32) -> vec3f {
     radial*.27*smoothstep(.25,.36,lip)-.53*occlusion);
   let lid = vec3f(.54,.51,.43)*(.83+.24*radial+.11*ridge)*
     smoothstep(0.,.065,abs(local.y+(id-.5)*local.x*3.));
-  let shell = mix(lid,chalk,smoothstep(.133,.23,lip+.026*id));
+  let seam = 1.-.56*exp(-115.*abs(lip-.183));
+  let shell = mix(lid,chalk,smoothstep(.157,.212,lip+.026*id))*seam;
   return mix(shell*light,base,smoothstep(.48,.59,lip));
 }
 
@@ -101,16 +110,18 @@ fn wrack(p: vec2f) -> vec3f {
   var color = vec3f(.044,.047,.032);
   for (var i=0; i<3; i++) {
     let q = p+f32(i)*7.37+.15*noise(p*2.3);
-    let k = q*vec2f(.9,.4)+vec2f(noise(q*.38)*.48,noise(q*.29)) + vec2f(q.y*.29,q.x*.06);
+    let angle = f32(i)*.81-.44;
+    let u = q*cos(angle)+vec2f(-q.y,q.x)*sin(angle);
+    let k = u*vec2f(.9,.39)+vec2f(noise(u*.38)*.48,noise(u*.29));
     let id = hash(floor(k));
     let leaf = (fract(k)-.5)*vec2f(2.15,1.98);
     let r = length(leaf);
     let ridge = sqrt(max(0.,1.-r*r));
     let glint = exp(-68.*pow(abs(leaf.x+.36+.15*leaf.y),2.));
     let olive = vec3f(.177,.195,.106)*(.51+.67*id+.27*ridge);
-    let wet = olive+vec3f(.49,.59,.58)*glint*ridge*id*(.1+noise(q*12.))-
+    let wet = olive+vec3f(.49,.59,.58)*glint*ridge*id*(.09+noise(q*12.))-
       .064*exp(-28.*abs(leaf.x));
-    color = mix(color,wet,smoothstep(.0,.56,ridge));
+    color = mix(color,wet,smoothstep(.0,.59,ridge));
   }
   return color;
 }
