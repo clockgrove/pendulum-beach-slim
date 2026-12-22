@@ -194,7 +194,10 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
     let coverage = smoothstep(.04,.35,detail(uv*9.)+.42*(facet-.5));
     color = mix(color,mix(crust,film,belt),band*coverage);
   }
-  let skylight = vec3f(.006,.037,.084)*smoothstep(8.,16.,frame.wind);
-  return color+skylight*(1.-sunlit)*(1.-dry);
+  // Spray wets the lower ledges, darkening the mineral beneath a
+  // film that reflects the cool sky on the shaded side.
+  let spray = smoothstep(8.,16.,frame.wind)*(1.-dry);
+  let skylight = vec3f(.006,.037,.084)*(1.-sunlit);
+  return color*(1.-.26*spray)+skylight*spray;
 }
 `;
