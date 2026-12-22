@@ -173,7 +173,8 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
     let band = smoothstep(.012,.094,tide)*(1.-smoothstep(.39,.5,tide));
     let belt = smoothstep(.285,.30,elevation+.09*(detail(uv*14.)-.5)+.08*(p.z-rock.center.z));
     let growth = vec2f(p.z,p.y)+.12*p.x;
-    let film = wrack(growth*vec2f(58.,64.)+p.y*21.)*(.72+.53*grain);
+    let diffuse = min(1.,.52+.5*shade*sunlit+.8*frame.day);
+    let film = wrack(growth*vec2f(58.,64.)+p.y*21.)*(.72+.53*grain)*diffuse;
     let ao = (.39+.61*shade)*(.31+.65*sunlit+.74*frame.day);
     var crust = vec3f(.59,.53,.41)*ao*(.54+.66*grain);
     if (pixel<.005) {
