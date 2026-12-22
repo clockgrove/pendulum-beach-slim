@@ -201,7 +201,7 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     // Warm backlight penetrates the thinning lip. The thicker water
     // below absorbs the red, with the least sky on the steepest face.
     let thickness = smoothstep(.24,1.24,v.swell);
-    let body = mix(vec3f(.199,.226,.10),vec3f(.389,.45,.151),thickness);
+    let body = mix(vec3f(.231,.256,.125),vec3f(.38,.443,.139),thickness);
     color = mix(color,body*(.47+.76*curl+.19*white),transmission*.978);
   }
   let foamGroup = detail(flow*.39);
