@@ -2,11 +2,16 @@ import { cameraControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { scene } from "./scene.js";
 
+import { rocksNear } from "./terrain.js";
+import { views } from "./views.js";
+
 const canvas = document.querySelector("canvas");
 const message = document.querySelector("p");
 const select = document.querySelector("select");
 const timing = document.querySelector("#timing");
 const params = new URLSearchParams(location.search);
+const study = params.get("study");
+const preset = Object.hasOwn(views, study) ? views[study] : {};
 const frozen = params.has("t") && Number.isFinite(Number(params.get("t")));
 // Fold large integers into a small offset before conversion to shader floats.
 // Otherwise a large world-space translation erases sub-metre detail.
@@ -39,12 +44,19 @@ async function start() {
     fragment: { module, entryPoint: "fragment", targets: [{ format }] },
   });
   const uniform = device.createBuffer({
-    size: 32,
+    size: 64,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
+  const rockBuffer = device.createBuffer({
+    size: 80 * 32,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  let section, count;
   const group = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniform } }],
+    entries: [{ binding: 0, resource: { buffer: uniform } },
+      { binding: 1, resource: { buffer: rockBuffer } }],
+
   });
 
   async function unloadedFrames(count) {
@@ -61,7 +73,7 @@ async function start() {
     remeasure = quality.automatic;
     canvas.focus({ preventScroll: true });
   };
-  document.querySelector("footer").hidden = false;
+  document.querySelector("footer").hidden = Boolean(study && preset.x) || params.has("clean");
   message.hidden = true;
 
   let previous, frames = 0, elapsed = 0, seconds = 0;
@@ -110,8 +122,20 @@ async function start() {
     const dt = Math.min(ms / 1000, 0.1);
     const view = camera(dt);
     seconds = frozen ? Number(params.get("t")) : seconds + dt;
-    const data = new Float32Array([width, height, seconds, offset, view.yaw,
-      view.pitch, view.height, view.z]);
+    const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
+    const next = Math.round(along / 4) * 4;
+    if (section !== next) {
+      section = next;
+      const rocks = rocksNear(section);
+      count = rocks.length;
+      device.queue.writeBuffer(rockBuffer, 0, new Float32Array(rocks.flatMap(r =>
+        [r.x, r.base + .36 * r.height, r.z, r.height, r.rx, .64 * r.height, r.rz, 0])));
+    }
+    const data = new Float32Array([width, height, seconds, offset,
+      view.yaw + (preset.yaw ?? 0), view.pitch + (preset.pitch ?? -.09) + .09,
+      (preset.y ?? 1.65) * view.height / 1.65, along,
+      preset.x ?? .38, preset.focal ?? .97, preset.daylight ?? 0, count,
+      ...(preset.sun ?? [-.228, .072, .971]), preset.exposure ?? 1]);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;

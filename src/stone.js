@@ -1,0 +1,157 @@
+export const stone = /* wgsl */ `
+struct Boulder {
+  center: vec3f, height: f32,
+  radius: vec3f, pad: f32,
+}
+@group(0) @binding(1) var<storage,read> rocks: array<Boulder>;
+
+fn strata(p: vec3f) -> f32 {
+  return noise(p.xz+p.y*vec2f(.47,.82))*.55+noise(p.xy+p.z*vec2f(-.6,.7))*.45;
+}
+
+// Intersect a weathered stone inside its ellipsoid. Several joint planes
+// give the mass broken shoulders and shelves before the finer erosion.
+fn stoneField(q: vec3f, seed: f32) -> f32 {
+  let a = sin(seed);
+  let b = cos(seed);
+  let v = vec3f(a*q.x+b*q.z,q.y,b*q.x-a*q.z);
+  let cut = max(abs(v.x+.24*v.y)-.79,abs(v.z-.29*v.y)-.81);
+  let cap = v.y+.31*v.z-.14*v.x-.88;
+  let d = max(length(q)-.96,max(cut,cap));
+  let p = v*vec3f(2.8,4.,2.8)+seed;
+  return d+.17*(strata(p)-.35)+.07*(strata(p*3.6)-.36)+.025*(strata(p*11.)-.5);
+}
+
+fn rockHit(o: vec3f, ray: vec3f, limit: f32) -> vec2f {
+  var hit = vec2f(limit,-1.);
+  for (var i=0u; i<u32(frame.count); i++) {
+    let rock = rocks[i];
+    let p = (o-rock.center)/rock.radius;
+    let d = ray/rock.radius;
+    let speed = length(d);
+    let v = d/speed;
+    let near = -dot(v,p);
+    let offset = p+near*v;
+    let disc = 1.-dot(offset,offset);
+    if (disc<=0. || near< -1. || near-1.>hit.x*speed) { continue; }
+    var t = max(0.,near-sqrt(disc));
+    for (var j=0; j<24; j++) {
+      let f = stoneField(p+t*v,rock.center.z*3.);
+      if (f<.001) {
+        if (t/speed<hit.x) { hit = vec2f(t/speed,f32(i)); }
+        break;
+      }
+      t += max(.001,.6*f);
+      if (t>near+sqrt(disc)) { break; }
+    }
+  }
+  return hit;
+}
+
+// Project the finite solar disc into each blocker's local coordinates.
+// Farther blockers subtend less of the disc. A second term closes the
+// narrow skylight gap around the base even on the sunlit side.
+fn visibility(p: vec3f, self: i32) -> f32 {
+  var light = 1.;
+  for (var i=0; i<i32(frame.count); i++) {
+    if (i==self) { continue; }
+    let rock = rocks[i];
+    let delta = rock.center-p;
+    let u = delta/rock.radius;
+    let d = sun/rock.radius;
+    let t = max(0.,dot(u,d)/dot(d,d));
+    let penumbra = .018+.016*t/rock.radius.y;
+    let shadow = smoothstep(.87-penumbra,.87+penumbra,length(u-d*t));
+    let contact = smoothstep(.78,1.38,length(u));
+    light = min(light,(.12+.88*shadow)*(.47+.53*contact));
+  }
+  return mix(light,1.,frame.day*.64);
+}
+
+fn colony(p: vec2f, base: vec3f, light: f32) -> vec3f {
+  // Crowded conical calcareous plates around a recessed operculum.
+  let cell = floor(p);
+  var d = 2.;
+  var local = vec2f(0.);
+  var id = 0.;
+  for (var i=-1; i<=1; i++) {
+    for (var j=-1; j<=1; j++) {
+      let c = cell+vec2f(f32(i),f32(j));
+      let h = hash(c);
+      let q = p-c-.5+.55*(vec2f(h,hash(c+18.))-.5);
+      let r = length(q)*(.91+.27*hash(c-19.));
+      if (r<d) { local=q; d=r; id=h; }
+    }
+  }
+  let a = atan2(local.y,local.x);
+  let ridge = cos(13.*a+id*77.)+.6*sin(27.*a);
+  let lip = d+.022*ridge;
+  let occlusion = smoothstep(.27,.58,lip);
+  let radial = dot(normalize(local+.0001),vec2f(-.43,.9));
+  let chalk = vec3f(.98,.92,.75)*(.85+.18*id+.057*ridge+
+    radial*.27*smoothstep(.25,.36,lip)-.66*occlusion);
+  let lid = vec3f(.45,.43,.35)*(.83+.24*radial+.11*ridge)*
+    smoothstep(0.,.04,abs(local.y+.6*local.x));
+  let shell = mix(lid,chalk,smoothstep(.15,.24,lip));
+  return mix(shell*light,base,smoothstep(.48,.59,lip));
+}
+
+fn wrack(p: vec2f) -> vec3f {
+  // Overlapping olive fronds with a darker fold down the midrib.
+  var color = vec3f(.044,.047,.032);
+  for (var i=0; i<3; i++) {
+    let q = p+f32(i)*7.37;
+    let k = q*vec2f(1.,.29)+vec2f(noise(q*.38)*.48,noise(q*.29));
+    let id = hash(floor(k));
+    let leaf = (fract(k)-.5)*vec2f(2.15,1.98);
+    let r = length(leaf);
+    let ridge = sqrt(max(0.,1.-r*r));
+    let glint = exp(-68.*pow(abs(leaf.x+.36+.15*leaf.y),2.));
+    let olive = vec3f(.21,.237,.108)*(.51+.67*id+.27*ridge);
+    let wet = olive+vec3f(.39,.52,.56)*glint*ridge*id-
+      .064*exp(-28.*abs(leaf.x));
+    color = mix(color,wet,smoothstep(.0,.3,ridge));
+  }
+  return color;
+}
+
+fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
+  let rock = rocks[index];
+  let q = (p-rock.center)/rock.radius;
+  let k = rock.center.z*3.;
+  let e = vec3f(.004,0,0);
+  let n = vec3f(stoneField(q+e,k)-stoneField(q-e,k),
+                stoneField(q+e.yxy,k)-stoneField(q-e.yxy,k),
+                stoneField(q+e.yyx,k)-stoneField(q-e.yyx,k));
+  let uv = vec2f(p.x+p.z,p.y+.27*p.z);
+  let grain = detail(uv*118.);
+  let facet = detail(uv*21.);
+  let bump = vec3f(facet-.5,grain-.5,noise(uv*51.)-.5);
+  let normal = normalize(normalize(n/rock.radius)+bump*.83);
+  let sunlit = max(0.,dot(normal,sun));
+  let shade = visibility(p,index);
+  let tide = p.y+.072*(detail(uv*5.)-.5);
+  let dry = smoothstep(.17,.53,tide);
+  let veins = smoothstep(.68,.8,detail(uv*vec2f(3.,17.)+facet));
+  let albedo = mix(vec3f(.18,.156,.147),vec3f(.62,.532,.435),dry);
+  let texture = .39+.53*facet+.58*grain+.24*veins;
+  let fresnel = pow(1.-saturate(dot(normal,-ray)),3.);
+  let sheen = pow(saturate(dot(reflect(ray,normal),sun)),32.);
+  var color = albedo*texture*(vec3f(.38,.4,.46)+normal.y*.16+sunlit*shade*gold*1.23);
+  color += (.17*fresnel*vec3f(.83,.85,.97)+gold*sheen*1.15*shade)*(1.-.74*dry);
+  if (tide>.012 && tide<.5) {
+    let band = smoothstep(.012,.094,tide)*(1.-smoothstep(.39,.5,tide));
+    let belt = smoothstep(.263,.31,p.y+.09*(detail(uv*14.)-.5)+.09*(p.z-rock.center.z));
+    let film = wrack(uv*vec2f(64.,56.)+p.y*18.);
+    let ao = (.62+.38*shade)*(.67+.33*sunlit+.27*frame.day);
+    var crust = vec3f(.62,.56,.43)*ao;
+    if (pixel<.005) {
+      let plates = colony(uv*81.,color,ao);
+      crust = mix(plates,crust,smoothstep(.002,.005,pixel));
+    }
+    let coverage = smoothstep(.26,.53,detail(uv*7.)+.2*frame.day);
+    color = mix(color,mix(crust,film,belt),band*coverage);
+  }
+  return color;
+}
+`;

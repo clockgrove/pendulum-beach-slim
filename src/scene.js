@@ -1,7 +1,14 @@
+import { bedShader } from "./terrain.js";
+import { ground } from "./ground.js";
+import { stone } from "./stone.js";
+import { scatter } from "./scatter.js";
+
 export const scene = /* wgsl */ `
 struct Frame {
   size: vec2f, time: f32, seed: f32,
   yaw: f32, pitch: f32, eye: f32, along: f32,
+  across: f32, focal: f32, day: f32, count: f32,
+  light: vec3f, exposure: f32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -30,7 +37,7 @@ fn detail(p: vec2f) -> f32 {
 }
 
 const gold = vec3f(1.,.635,.282);
-const sun = vec3f(-.228,.072,.971);
+var<private> sun: vec3f;
 const ink = vec3f(.115,.167,.187);
 
 fn sky(ray: vec3f, pixel: f32) -> vec3f {
@@ -82,21 +89,10 @@ fn coast(ray: vec3f, background: vec3f, pixel: f32) -> vec3f {
   return color;
 }
 
-fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32) -> vec3f {
-  let mottle = detail(p*vec2f(.8,.3));
-  let striae = noise(p*vec2f(11.,1.5));
-  let ripple = sin(p.y*45.+p.x*13.+7.*detail(p*1.8)+12.*mottle);
-  let relief = ripple * (1.-smoothstep(.016,.057,footprint));
-  let grains = (noise(p*312.)-.5) * (1.-smoothstep(.003,.025,footprint));
-  let pits = detail(p*vec2f(5.,8.));
-  let dry = vec3f(.664,.49,.347) *
-      (.62+.38*mottle+.1*relief+.25*pits+.13*(striae-.5));
-  let dark = vec3f(.365,.26,.205) * (.8+.22*mottle+.12*striae);
-  let fleck = smoothstep(.715,.85,pits)*(1.-smoothstep(.01,.07,footprint));
-  let ground = mix(dry,dark,wet) + grains*.29 - .16*fleck;
-  let gloss = wet*wet*(.18+.4*mottle+.08*striae);
-  return mix(ground,reflected,gloss);
-}
+${bedShader}
+${ground}
+${stone}
+${scatter}
 
 fn water(p: vec2f, ray: vec3f, footprint: f32) -> vec3f {
   let t = frame.time;
@@ -126,24 +122,36 @@ fn water(p: vec2f, ray: vec3f, footprint: f32) -> vec3f {
   return mix(sea,vec3f(.367,.336,.29)+gold*lane*.28,smoothstep(.16,1.8,footprint));
 }
 
-fn shore(ray: vec3f, pixel: f32) -> vec3f {
+fn shore(o: vec3f, ray: vec3f, pixel: f32) -> vec3f {
   let t = frame.time;
-  let distanceToPlane = frame.eye/max(-ray.y,.0001);
-  let footprint = distanceToPlane*pixel;
-  let origin = vec2f(.38,frame.along+frame.seed*7.31);
-  let p = origin + ray.xz*distanceToPlane;
-  let beach = origin + ray.xz*frame.eye/max(.001,-ray.y+.055*max(0.,ray.x));
+  let dist = sandDistance(o,ray);
+  let hit = rockHit(o,ray,min(dist,48.));
+  if (hit.y>=0.) {
+    let q = o+hit.x*ray;
+    if (q.y>=0. || ray.y>=0.) {
+      return rockColor(q,ray,i32(hit.y),hit.x*pixel);
+    }
+  }
+  let beach = o.xz+ray.xz*dist;
+  let seaDistance = o.y/max(.0001,-ray.y);
+  let p = o.xz+ray.xz*seaDistance;
+  let footprint = min(dist,seaDistance)*pixel;
+  let spread = footprint/max(.04,-ray.y);
   let grain = detail(beach*vec2f(.7,.36));
   let wet = 1.-smoothstep(.65,4.7,beach.x+1.4*(grain-.5));
   let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
-  let spread = footprint / max(.04, -ray.y);
-  let ground = sand(beach,wet,reflection,spread);
+  let light = visibility(o+ray*min(dist,seaDistance),-1);
+  var ground = sand(beach,wet,reflection,spread,light);
+  if (dist*pixel<.01 && beach.x>-.6) {
+    ground = scatter(o,ray,dist,dist*pixel,ground,light);
+  }
+  if (beach.x>1.6 || ray.y>=0.) { return ground; }
 
   let edge = .62*sin(t*.91+.34*sin(p.y*1.3)) + .53*(noise(p*.5)-.5)
            + .23*(detail(p*3.)-.5);
-  let depth = edge-p.x;
+  let depth = edge-select(p.x,beach.x,dist<seaDistance);
   let aa = max(.004,footprint*1.1);
-  let sea = water(p,ray,footprint);
+  let sea = water(p,ray,footprint)*(.51+.49*light);
   let sheet = mix(ground*.63+reflection*.29, sea, smoothstep(.0,2.3,depth));
   var color = mix(ground,sheet,smoothstep(-aa,aa,depth));
 
@@ -164,7 +172,8 @@ fn shore(ray: vec3f, pixel: f32) -> vec3f {
 }
 
 @fragment fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
-  let focal = min(frame.size.y*.97, frame.size.x*1.42);
+  sun = normalize(frame.light);
+  let focal = min(frame.size.y*frame.focal, frame.size.x*1.42);
   let s = (position.xy-frame.size*.5)*vec2f(1,-1)/focal;
   let a = frame.yaw;
   let b = frame.pitch;
@@ -173,13 +182,15 @@ fn shore(ray: vec3f, pixel: f32) -> vec3f {
   let ray = normalize(forward+s.x*right+s.y*cross(forward,right));
   let pixel = 1./focal;
   var color = sky(ray,pixel);
-  if (ray.y < pixel) {
-    color = mix(shore(ray,pixel),color,smoothstep(-pixel,pixel,ray.y));
+  let horizon = .055*max(ray.x,0.);
+  let o = vec3f(frame.across,frame.eye,frame.along);
+  if (ray.y < horizon+pixel) {
+    color = mix(shore(o,ray,pixel),color,smoothstep(horizon-pixel,horizon+pixel,ray.y));
   }
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,pixel);
   }
   // Stable sub-code-value dither for smooth gradients in an 8-bit target.
-  return vec4f(color+(hash(position.xy)-.5)/255.,1.);
+  return vec4f(color*frame.exposure+(hash(position.xy)-.5)/255.,1.);
 }
 `;

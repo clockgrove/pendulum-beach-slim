@@ -1,0 +1,47 @@
+export const ground = /* wgsl */ `
+// Start above all relief. Advance by the clearance divided by an upper
+// bound on approach speed, so grazing rays meet the near face of a crest.
+fn sandDistance(o: vec3f, ray: vec3f) -> f32 {
+  let slope = .055*ray.x-ray.y;
+  if (slope <= 0.) { return 1e5; }
+  let y = o.y-.055*o.x;
+  let plane = y/slope;
+  if (plane > 45.) { return plane; }
+  var t = max(0.,(y-.032)/slope);
+  let approach = slope+.45*abs(ray.x)+.14*abs(ray.z);
+  for (var i=0; i<14; i++) {
+    let q = o+t*ray;
+    let gap = q.y-bed(q.xz);
+    t += gap/approach;
+    if (abs(gap)<.0001) { break; }
+  }
+  return mix(t,plane,smoothstep(26.,45.,plane));
+}
+
+fn sandNormal(p: vec2f, pixel: f32) -> vec3f {
+  let dx = vec2f(.002,0);
+  let n = vec3f(bed(p-dx)-bed(p+dx),.004,bed(p-dx.yx)-bed(p+dx.yx));
+  return normalize(mix(n/.004,vec3f(-.055,1,0),smoothstep(.014,.07,pixel)));
+}
+
+fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32) -> vec3f {
+  let normal = sandNormal(p,footprint);
+  let drift = detail(p*vec2f(.8,.36));
+  let streaks = noise(p*vec2f(9.,1.5)+drift*4.);
+  let pits = detail(p*vec2f(38.,57.));
+  let sunward = smoothstep(-.03,.31,dot(normal,sun));
+  let dry = mix(vec3f(.31,.255,.215),vec3f(.63,.489,.316),sunward);
+  let daylight = vec3f(.79,.77,.74)*(.84+.2*normal.y+.1*dot(normal,sun));
+  let dark = vec3f(.37,.257,.202) * (.84+.19*drift+.11*streaks);
+  let tint = mix(mix(dry,daylight,frame.day),dark,wet);
+  let fine = noise(p*860.);
+  let grit = noise(p*322.);
+  let grains = (fine-.5)*.58*(1.-smoothstep(.001,.004,footprint)) +
+    (grit-.5)*.36*(1.-smoothstep(.002,.012,footprint));
+  let chips = smoothstep(.67,.84,pits)*(1.-smoothstep(.005,.022,footprint));
+  let texture = (grains-.26*chips+.1*(streaks-.5)+.11*(pits-.5))*(1.-.68*wet);
+  let gloss = wet*wet*(.18+.4*drift+.08*streaks);
+  let color = mix(tint*(.88+.18*drift)+texture,reflected,gloss);
+  return color * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
+}
+`;
