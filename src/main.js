@@ -1,8 +1,8 @@
 import { cameraControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { createDepthTarget, depthFormat, scene } from "./scene.js";
-import { rocksNear } from "./terrain.js";
-import { Swash } from "./swash.js";
+import { bedHeight, rocksNear } from "./terrain.js";
+import { Swash, grid as swashGrid } from "./swash.js";
 import { views } from "./views.js";
 import { conditions, grid } from "./sea.js";
 
@@ -72,9 +72,12 @@ async function start() {
     size: 80 * 32,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
-  const startTime = frozen ? Math.min(-7, Number(params.get("t")) - 1) : -7;
+  // Replay the same timeline for the opening sequence. Bound the work for
+  // arbitrarily distant bookmarks, with at least five seconds of spin-up.
+  const bookmark = Number(params.get("t"));
+  const startTime = frozen ? Math.max(bookmark - 22, Math.min(-7, bookmark - 5)) : -7;
   const swash = new Swash(weather, (preset.z ?? 0) + (offset - 1) * 7.31,
-    frozen ? Math.max(startTime, Number(params.get("t")) - 22) : startTime);
+    startTime);
   const waterBuffer = device.createBuffer({
     size: swash.frame.byteLength,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -120,7 +123,7 @@ async function start() {
     // original one-seed phase relative to the terrain for every seed.
     return new Float32Array([width, height, seconds, offset,
       view.yaw + (preset.yaw ?? 0), view.pitch + (preset.pitch ?? -.09) + .09,
-      (preset.y ?? 1.65) * view.height / 1.65, along,
+      preset.crouch ? bedHeight(x, along) + view.height : (preset.y ?? 1.65) * view.height / 1.65, along,
       x, zoom, weather.sun, weather.light,
       weather.wind, weather.angle, ...grid(width, height),
       x, 1, preset.daylight ?? 0, count,
@@ -140,7 +143,7 @@ async function start() {
     return timestamps;
   }
   const quality = new Quality(displayInterval(await unloadedFrames(13)), isSoftware(adapter));
-  const camera = cameraControls(canvas, weather);
+  const camera = cameraControls(canvas, weather, preset.crouch);
   let remeasure = false, measuringCost = false, lastCost = -Infinity;
   select.disabled = quality.software;
   select.onchange = () => {
@@ -208,7 +211,7 @@ async function start() {
       previousData = data;
       swash.advance(seconds - swash.time);
       device.queue.writeBuffer(waterBuffer, 0, swash.snapshot());
-      window.beachSwash = swash;
+      window.beachSwash = { ...swashGrid, z0: swash.z0, time: seconds, data: swash.frame };
       device.queue.writeBuffer(uniform, 0, data);
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({

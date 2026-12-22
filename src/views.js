@@ -5,7 +5,7 @@ export const views = {
     x: 1.931, y: .86, z: -.4, yaw: -1.23, pitch: -.84, focal: 1.48,
     sun: [-.45, .83, .32], daylight: 1,
   },
-  swash: { x: 2.51, y: .36, z: -2, yaw: -.45, pitch: -.19 },
+  swash: { x: 2.51, crouch: true, z: -2, yaw: -.45, pitch: -.19 },
   inland: { x: .38, y: 1.65, z: 10.2, yaw: 1.45, pitch: -.45 },
   ripples: {
     x: 5.932, y: .783, z: 3.009, yaw: .021, pitch: -.568, focal: 1.08,
