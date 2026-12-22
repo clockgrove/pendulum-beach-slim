@@ -85,7 +85,7 @@ async function start() {
   if (benchmark) {
     const { measureSea } = await import("./benchmark.js");
     await measureSea(device, format, uniform, (w, h) => uniforms(w, h, 12, { ...weather, z: 0 }), drawSea);
-    window.beachReady = true;
+    window.beachReady = !stopped;
     return;
   }
 

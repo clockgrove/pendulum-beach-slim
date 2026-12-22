@@ -1,5 +1,6 @@
 // Wind travels towards +x (the beach) at zero degrees. The presets only
 // change the observer, light and wind, never the surface implementation.
+// yaw, pitch, height, cross-shore position, focal scale, sun bearing, light, wind
 const cameras = {
   beach: [0, -.09, 1.65, .38, .97, -.231, 0, 6],
   sea: [-1.54, -.145, 2.8, -90, 1.15, -1.77, 0, 6],
@@ -80,11 +81,15 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
                      @builtin(instance_index) ring: u32) -> Surface {
   let n = f32(ring + index%2u);
   let bearing = 6.2831853*fract(f32(index/2u)/frame.sectors);
-  let radius = select(.12*exp(8.6*(1.-n/frame.rings)), 50000., n==0.);
+  let radial = .12*exp(8.6*(1.-n/frame.rings));
+  let radius = select(select(radial,0.,n==frame.rings),50000.,n==0.);
   let delta = radius*vec2f(sin(bearing),cos(bearing));
   let p = origin()+delta;
   let far = 1.-smoothstep(62.,148.,radius/frame.eye);
-  let lift = smoothstep(1.,10.,-p.x)*far;
+  // Ease displacement immediately around a crouching observer so
+  // the near edge cannot fold through the eye.
+  let near = mix(smoothstep(.12,2.4,radius),1.,smoothstep(.4,1.65,frame.eye));
+  let lift = smoothstep(1.,10.,-p.x)*far*near;
   let group = noise(p*.23-windAxis()*.61*frame.time);
   let w = waves(p,radius)*lift*(1.+.18*(group-.5));
   var v: Surface;
