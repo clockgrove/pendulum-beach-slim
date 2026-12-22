@@ -137,11 +137,16 @@ fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32) -> vec3f {
 fn distant(ray: vec3f) -> vec3f {
   let across = length(normalize(ray.xz)-normalize(sunlight().xz));
   let width = .009+.022*sqrt(frame.wind/10.);
-  let path = exp(-.5*pow(across/width,2.));
-  if (frame.light==1.) { return vec3f(.16,.12,.11)+gold*path*.89; }
-  if (frame.light==2.) { return vec3f(.78,.728,.622)+gold*path*.21; }
-  if (frame.light==3.) { return vec3f(.26,.316,.36); }
-  return vec3f(.36,.41,.47)+gold*path*.81;
+  // Angular variation survives distance filtering but is stationary at
+  // the horizon. Evaluate it in view-independent directions.
+  let az = normalize(ray.xz);
+  let band = noise(az*146.+ray.y*674.)-.5;
+  let distanceTexture = band*.112*smoothstep(.0,.011,-ray.y);
+  let path = exp(-.5*pow(across/width,2.))*(.84+.7*band);
+  if (frame.light==1.) { return vec3f(.16,.12,.11)+gold*path*.89+distanceTexture; }
+  if (frame.light==2.) { return vec3f(.78,.728,.622)+gold*path*.21+distanceTexture; }
+  if (frame.light==3.) { return vec3f(.26,.316,.36)+distanceTexture; }
+  return vec3f(.36,.41,.47)+gold*path*.81+distanceTexture;
 }
 
 ${ocean}
