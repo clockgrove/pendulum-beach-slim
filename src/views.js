@@ -6,6 +6,10 @@ export const views = {
     sun: [-.45, .83, .32], daylight: 1,
   },
   swash: { x: 2.51, crouch: true, z: -2, yaw: -.45, pitch: -.19 },
+  caustics: {
+    x: -.96, y: .22, z: .626, yaw: -.92245, pitch: -1.3755, focal: .51,
+    sun: [-.2, .87, .56], daylight: .55,
+  },
   inland: { x: .38, y: 1.65, z: 10.2, yaw: 1.45, pitch: -.45 },
   ripples: {
     x: 5.932, y: .783, z: 3.009, yaw: .021, pitch: -.568, focal: 1.08,

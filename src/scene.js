@@ -3,6 +3,7 @@ import { ground } from "./ground.js";
 import { stone } from "./stone.js";
 import { scatter } from "./scatter.js";
 import { surf } from "./surf.js";
+import { water } from "./water.js";
 import { ocean } from "./sea.js";
 
 export const depthFormat = "depth32float";
@@ -170,55 +171,70 @@ fn distant(ray: vec3f) -> vec3f {
 
 ${surf}
 ${ocean}
+${water}
 
 fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let beach = o.xz+ray.xz*dist;
   let seaDistance = o.y/max(.0001,-ray.y);
   let p = o.xz+ray.xz*seaDistance;
-  if (p.x < -3.) { return distant(ray); }
+  if (p.x < -10.) { return distant(ray); }
   let footprint = min(dist,seaDistance)*pixel;
   let spread = footprint/max(.04,-ray.y);
-  let grain = detail(beach*vec2f(.7,.36));
-  let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
-  let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
-  let light = visibility(o+ray*min(dist,seaDistance),-1);
-  var ground = sand(beach,wet,reflection,spread,light);
-  // Under diffuse skies the wet grains lose their warm specular streak.
-  let matte = vec3f(.58,.52,.484) + .085*(grain-.5) +
-    .13*(noise(beach*610.)-.5) + .05*(detail(beach*39.)-.5);
-  ground = mix(ground,matte,frame.day*wet);
-  if (dist*pixel<.01 && beach.x>-.6) {
-    ground = scatter(o,ray,dist,dist*pixel,ground,light);
-  }
-  if (beach.x>7. || ray.y>=0.) { return ground; }
-
   let q = mix(beach,p,smoothstep(.1,1.,-beach.x));
   let sample = water(q);
   let depth = sample.x;
-  let slopes = ripples(origin()+ray.xz*seaDistance,spread);
-  var sea = lighting(ray,slopes,0.,spread);
-  if (frame.studySun.y > 0.) {
-    let normal = normalize(vec3f(-slopes.x,1.,-slopes.y));
-    let facing = saturate(dot(normal,-ray));
-    let across = distance(normalize(ray.xz+vec2f(.00001)),normalize(sun.xz));
-    let lane = exp(-pow(across/(.035-.17*ray.y),2.));
-    sea *= 1.-lane*vec3f(.01,.12,.35);
-    let alignment = vec2f(across,(-ray.y-sun.y)*.45) + slopes*vec2f(.18,.31);
-    let sparkle = exp(-dot(alignment,alignment)*1450.);
-    sea += vec3f(1.,.58,.16)*(lane*(.48+facing*.69)+sparkle*1.65);
+  let local = localWater(q);
+  let still = 1.-smoothstep(-.18,.04,q.x);
+  let dry = beach.x>7. || ray.y>=0. || (depth<.0001 && (local==1. || still==0.));
+  let grain = detail(beach*vec2f(.7,.36));
+  let light = visibility(o+ray*min(dist,seaDistance),-1);
+  // Under diffuse skies the wet grains lose their warm specular streak.
+  let matte = vec3f(.58,.52,.484) + .085*(grain-.5) +
+    .13*(noise(beach*610.)-.5) + .05*(detail(beach*39.)-.5);
+  var ground = vec3f(0.);
+  if (dry || depth<.012 || (local<1. && still<1.)) {
+    let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
+    let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
+    ground = sand(beach,wet,reflection,spread,light,false);
+    ground = mix(ground,matte,frame.day*wet);
+    ground = scatter(o+ray*dist,ray,dist,dist*pixel,ground,light).rgb;
+    if (dry) { return ground; }
   }
-  sea = mix(sea,distant(ray),smoothstep(40.,120.,seaDistance/frame.eye))*(.51+.49*light);
-  let shallow = ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),saturate(dot(ray,sun)));
+
+  // Follow the simulated surface over the sloping bed, easing back to
+  // still water outside the moving grid.
+  let height = freeSurface(q).x*local;
+  let surface = o+ray*min(dist,seaDistance-height/max(.18,-ray.y));
+  var sheet = shallow(surface,ray,spread);
+  sheet = mix(sheet,distant(ray),max(smoothstep(7.,10.,-p.x),
+    smoothstep(40.,120.,seaDistance/frame.eye)));
+  let background = mix(ground,sheet,still);
+  if (local==0.) { return background; }
+
   let undulation = gradient(q*vec2f(21.,9.) - frame.time*.37);
   let ripple = gradient(q*vec2f(176.,84.) + undulation*.75 - frame.time*.82);
   let diffuse = mix(matte*.93,vec3f(.338,.346,.322),smoothstep(.004,.052,depth))
     + .042*undulation.x + .053*ripple.y + .051*(detail(q*217.)-.5) + .082*(detail(q*4.)-.5);
-  let film = mix(mix(shallow,diffuse,frame.day),sea,smoothstep(.067,.18,depth));
-  // Outside the moving grid, ease back to still-water depth. Retain
-  // transmitted sand colour through the shallows at grazing angles.
-  let still = mix(shallow,sea,smoothstep(0.,2.4,-q.x));
-  let background = mix(ground,still,1.-smoothstep(-.18,.04,q.x));
-  return mix(background,wash(q,sample,film,ground,spread,light),localWater(q));
+  let film = mix(sheet,diffuse,frame.day*(1.-smoothstep(.067,.18,depth)));
+  let washed = wash(q,sample,film,ground,spread,light);
+  // Only thin the foam where a close view resolves the sheet.
+  let wide = max(smoothstep(.65,1.4,min(dist,seaDistance)),smoothstep(.0008,.003,footprint));
+  if (wide==1. || depth<.0001) { return mix(background,washed,local); }
+
+  // Match wash's contact line so thinning the foam leaves the wet edge intact.
+  let swirl = detail(q*vec2f(6.,4.)-frame.time*.23);
+  let chop = detail(q*vec2f(19.,13.)+swirl*2.);
+  let runup = depth-.004+.005*(swirl-.5)+.0022*(chop-.5)+.0006*(noise(q*970.)-.5);
+  let aa = .00024+min(.004,spread*.08);
+  let clear = mix(ground,film,smoothstep(-aa,aa,runup));
+  // Convert horizontal rim widths to water depth on the sloping bed.
+  let lip = abs(runup-.0013);
+  let rim = 1.-smoothstep(mix(.002,.008,wide)*bedSlope,mix(.014,.046,wide)*bedSlope+aa,lip);
+  let trail = smoothstep(.00082,.0016+aa,lip);
+  let cover = mix(.65,1.,wide);
+  let breaker = smoothstep(.1,.64,sample.w);
+  let bubbles = max(breaker,max(rim,cover*mix(trail,1.,wide)));
+  return mix(background,mix(clear,washed,bubbles),local);
 }
 
 struct ShorePixel {
