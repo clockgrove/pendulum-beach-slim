@@ -36,7 +36,7 @@ fn sand(p: vec2f, wet: f32, ray: vec3f, footprint: f32, shade: f32, submerged: b
   let daylight = vec3f(.756,.739,.719)*(.84+.2*normal.y+.1*dot(normal,sun));
   let dark = vec3f(.29,.224,.19) * (.84+.19*drift+.11*streaks);
   let damp = smoothstep(0.,.54,wet);
-  let diffuse = mix(dry,vec3f(.47,.399,.354),.73*frame.haze);
+  let diffuse = mix(dry,vec3f(.406,.347,.327),.73*frame.haze);
   let tint = mix(mix(diffuse,daylight,frame.day),dark+.044*frame.haze,damp);
   let fine = noise(p*860.);
   let grit = noise(p*322.);
