@@ -85,7 +85,7 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let radius = select(select(radial,0.,n==frame.rings),50000.,n==0.);
   let delta = radius*vec2f(sin(bearing),cos(bearing));
   let p = origin()+delta;
-  let far = 1.-smoothstep(62.,148.,radius/frame.eye);
+  let far = 1.-smoothstep(34.,90.,radius/frame.eye);
   // Ease displacement immediately around a crouching observer so
   // the near edge cannot fold through the eye.
   let near = mix(smoothstep(.12,2.4,radius),1.,smoothstep(.4,1.65,frame.eye));
@@ -183,12 +183,12 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   if (p.x>-.2) { discard; }
   let distance = length(v.offset);
   let footprint = distance/focal()/sqrt(max(.015,abs(ray.y)));
-  let far = smoothstep(38.,137.,distance/frame.eye);
-  let haze = smoothstep(13.,80.,distance/frame.eye);
+  let far = smoothstep(22.,90.,distance/frame.eye);
+  let haze = smoothstep(15.,60.,distance/frame.eye);
   // Short cross-waves still resolve across the view after their
   // down-range projection is subpixel. Blend out before the horizon.
   let grain = gradient(p*vec2f(2.1,5.7)-frame.time*windAxis());
-  let crossChop = grain*.155*intensity()*smoothstep(.025,.18,footprint);
+  let crossChop = grain*.155*intensity()*smoothstep(.025,.18,footprint)*(1.-haze);
   let capillary = gradient(p*vec2f(7.1,13.2)-frame.time*windAxis()*2.3);
   let fine = capillary*.105*intensity()*(1.-smoothstep(.06,.22,footprint));
   let slope = v.slope+(ripples(p,footprint)+crossChop+fine)*(1.-far);
@@ -219,7 +219,7 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let froth = smoothstep(.36,1.,breaking)*smoothstep(11.,17.,frame.wind);
   let caps = max(froth*white*.78,crest);
   color = mix(color,foam,caps*(1.-far));
-  color = mix(color,distant(ray),mix(.39*haze,1.,far));
+  color = mix(color,distant(ray),mix(.46*haze,1.,far));
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,1./focal());
   }

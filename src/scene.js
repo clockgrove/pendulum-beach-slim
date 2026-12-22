@@ -142,8 +142,8 @@ fn distant(ray: vec3f) -> vec3f {
   let az = normalize(ray.xz+vec2f(.00001));
   let band = .59*noise(az*166.+ray.y*vec2f(967.,-423.))+
     .41*noise(az*272.-ray.y*vec2f(533.,1263.))-.5;
-  let distanceTexture = band*.112*smoothstep(.0,.011,-ray.y);
-  let path = exp(-.5*pow(across/width,2.))*(.84+.7*band);
+  let distanceTexture = band*.201*smoothstep(.0,.017,-ray.y);
+  let path = exp(-.5*pow(across/width,2.))*(.79+1.19*band);
   if (frame.light==1.) { return vec3f(.16,.12,.11)+gold*path*.89+distanceTexture; }
   if (frame.light==2.) { return vec3f(.78,.728,.622)+gold*path*.21+distanceTexture; }
   if (frame.light==3.) { return vec3f(.26,.316,.36)+distanceTexture; }
