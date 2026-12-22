@@ -25,25 +25,28 @@ function median(values) {
   if (!values.length) return 0;
   values.sort((a, b) => a - b);
   const mid = Math.floor(values.length / 2);
-  return (values[mid] + values[(values.length - 1) - mid]) / 2;
+  return (values[mid] + values[values.length - 1 - mid]) / 2;
 }
 
-function length(data, width, { box: [x, y, w, h], axis, threshold, tone, statistic, min = 1 }) {
+function featureLength(data, width, { box: [x, y, w, h], axis, threshold, tone, statistic, min = 1 }) {
   const horizontal = axis === 'x';
   const span = horizontal ? w : h;
   const lines = horizontal ? h : w;
   const step = horizontal ? 3 : width * 3;
   const lengths = [];
   for (let line = 0; line < lines; line++) {
-    const start = ((y * width + x) + line * (horizontal ? width : 1)) * 3;
+    const start = (y * width + x + line * (horizontal ? width : 1)) * 3;
     let run = 0;
     let longest = 0;
     let previousCentre;
     let last = 0;
     for (let pos = 0; pos <= span; pos++) {
-      if (pos < span && (luminance(data, start + pos * step) >= threshold) === (tone === 'light')) {
-        run++;
-        continue;
+      if (pos < span) {
+        const light = luminance(data, start + pos * step) >= threshold;
+        if (tone === (light ? 'light' : 'dark')) {
+          run++;
+          continue;
+        }
       }
       if (run >= min) {
         longest = Math.max(longest, run);
@@ -86,7 +89,7 @@ export function measure(study, data) {
   };
   add(numerator + ' / ' + denominator, 'Y ratio', ratio, Number.isFinite(relative) ? relative : null);
   for (const feature of features) {
-    add(feature.name, 'ref px', feature, length(data, width, feature));
+    add(feature.name, 'ref px', feature, featureLength(data, width, feature));
   }
   return results;
 }

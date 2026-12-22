@@ -58,3 +58,23 @@ test('dark frame misses colours, undefined light ratio and absent foam', async t
   assert.deepEqual(results.map(r => r.value), [[0, 0, 0], [0, 0, 0], [0, 0, 0], null, 0, 0]);
   assert.ok(results.every(r => r.within === false));
 });
+
+test('foam holes pass at the length limit and miss one pixel beyond it', async t => {
+  const path = frame(t);
+  const width = 1280;
+  const height = 853;
+  for (const length of [15, 16]) {
+    // Each scan crosses one complete grey opening between two lighter banks.
+    const data = Buffer.alloc(width * height * 3, 180);
+    for (let y = 0; y < height; y++) {
+      const start = (y * width + 200) * 3;
+      data.fill(160, start, start + length * 3);
+    }
+    await sharp(data, { raw: { width, height, channels: 3 } }).png().toFile(path);
+    const result = measure('foam', path).find(row => row.name === 'foam holes');
+    assert.deepEqual(result, {
+      name: 'foam holes', unit: 'ref px', target: 12, tolerance: 3,
+      value: length, within: length === 15
+    });
+  }
+});

@@ -9,8 +9,8 @@ const usage = `Usage: node scripts/look.mjs measure STUDY FRAME.png
 Studies: ${Object.keys(studies).join(', ')}`;
 
 async function run([mode, name, input, output, ...rest]) {
-  if (!Object.hasOwn(studies, name) || !input || rest.length ||
-      !(mode === 'measure' && !output || mode === 'compare' && output)) {
+  const validMode = (mode === 'measure' && !output) || (mode === 'compare' && output);
+  if (!validMode || !Object.hasOwn(studies, name) || !input || rest.length) {
     throw new Error(usage);
   }
   const study = studies[name];
