@@ -144,7 +144,7 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   color += (.30*fresnel*vec3f(.83,.85,.97)+vec3f(1.,.81,.62)*sheen*1.57*shade)*(1.-.52*dry);
   // The seaward shoulders catch the sky most strongly. Break up
   // their reflection where the dry, grainy surface scatters light.
-  let backlit = smoothstep(.78,.94,dot(ray,sun));
+  let backlit = smoothstep(.72,.865,dot(ray,sun));
   color += vec3f(.49,.455,.414)*rim*shade*max(0.,q.y)*(.76+.5*facet)*
     mix(.13+.55*fracture,1.,backlit);
   color += chalk*vec3f(.108,.094,.075)*(.52+.48*shade)*smoothstep(.22,.68,tide);
