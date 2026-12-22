@@ -246,7 +246,8 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let froth = smoothstep(.36,1.,breaking)*smoothstep(11.,17.,frame.wind);
   let caps = max(froth*white*.78,crest);
   // Wind tears long, narrow rafts off whitecaps in the shallows.
-  let gale = smoothstep(12.,18.,frame.wind)*smoothstep(2.,7.,-p.x)*
+  let strongWind = smoothstep(12.,18.,frame.wind);
+  let gale = strongWind*smoothstep(2.,7.,-p.x)*
     (1.-smoothstep(30.,60.,-p.x));
   if (gale>0.) {
     let line = flow*vec2f(1.95,.29)+.04*curl;
@@ -285,10 +286,11 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,1./focal());
   }
-  // Let the bed show through the wash. At grazing incidence the
-  // displaced wave silhouettes should take over sooner.
+  // At grazing incidence waves obscure the bed sooner. Wind-driven
+  // breakers entrain air and carry the opaque surf closer to shore.
   let offshore = mix(3.,9.,smoothstep(.08,.58,-ray.y));
-  let opacity = smoothstep(.2*offshore,offshore,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
+  let wash = mix(vec2f(.2*offshore,offshore),vec2f(.2,3.),strongWind);
+  let opacity = smoothstep(wash.x,wash.y,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
   return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity);
 }
 `;
