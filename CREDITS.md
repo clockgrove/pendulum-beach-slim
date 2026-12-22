@@ -10,3 +10,4 @@ Third-party libraries and assets in this repository, each with its source and li
 | sharp (image decoding, sampling and PNG output) | [lovell/sharp](https://github.com/lovell/sharp) | [Apache-2.0](https://github.com/lovell/sharp/blob/main/LICENSE) |
 | Prebuilt libvips for sharp | [lovell/sharp-libvips](https://github.com/lovell/sharp-libvips) | LGPL-3.0-or-later |
 | [Foam comparison](docs/foam-pair.png), two copies at native size | [Wave Receding on the Sand](https://commons.wikimedia.org/wiki/File:Wave_Receding_on_the_Sand.jpg), Alabama Extension (ACES, Justin Miller) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Mirror comparison](docs/mirror/pair.png), left side reproduced at native size beside the render | [Reflections of clouds on wet sand](https://commons.wikimedia.org/wiki/File:Reflections_of_clouds_on_wet_sand.jpg), בר | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
