@@ -190,7 +190,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
     let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
     let light = visibility(o+ray*min(dist,seaDistance),-1);
     ground = sand(beach,wet,reflection,spread,light,false);
-    ground = scatter(o+ray*dist,ray,dist,dist*pixel,ground,light);
+    ground = scatter(o+ray*dist,ray,dist,dist*pixel,ground,light).rgb;
     if (dry || runup < -aa-.12) { return ground; }
   }
   // The run-up follows the beach slope until it joins still water.

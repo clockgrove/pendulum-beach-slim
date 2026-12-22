@@ -35,8 +35,8 @@ fn folds(p: vec2f) -> f32 {
   return next-near;
 }
 
-fn focus(q: vec3f, depth: f32, footprint: f32, visibility: f32) -> f32 {
-  let strength = directSun(visibility)*smoothstep(0.,.009,depth)*(1.-smoothstep(.12,.48,depth))
+fn focus(q: vec3f, depth: f32, footprint: f32, direct: f32) -> f32 {
+  let strength = direct*smoothstep(0.,.009,depth)*(1.-smoothstep(.12,.48,depth))
     *(1.-smoothstep(.002,.013,footprint));
   if (strength<=0.) { return 0.; }
   // Back-project towards the sun through the mean surface. The same
@@ -87,10 +87,11 @@ fn shallow(surface: vec3f, ray: vec3f, footprint: f32) -> vec3f {
   let eye = vec3f(frame.across,frame.eye,frame.along);
   let dist = distance(eye,surface)+path;
   let base = scatter(q,bent,dist,dist/focal(),sandColor,shade);
-  let net = focus(q,surface.y-q.y,footprint,light);
+  let direct = directSun(light);
+  let net = focus(q,surface.y-q.y,footprint,direct*base.direct);
   let diffuse = frame.day*(1.-smoothstep(0.,.023,surface.y-q.y));
-  let bedLight = max(vec3f(0.),base+diffuse*vec3f(.075,.093,.16)*shade+vec3f(1.,.937,.783)*net);
+  let bedLight = max(vec3f(0.),base.rgb+diffuse*vec3f(.075,.093,.16)*shade+vec3f(1.,.937,.783)*net);
   let through = column(bedLight,path);
-  return interfaceLight(ray,n,through,directSun(light));
+  return interfaceLight(ray,n,through,direct);
 }
 `;
