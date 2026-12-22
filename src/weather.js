@@ -9,7 +9,10 @@ fn beam() -> f32 { return (1.-grey())*(1.-.72*dusk()); }
 
 fn cloudPoint(p: vec3f, dir: vec3f) -> vec2f {
   let distance = (cloudBase-p.y)/dir.y;
-  return (p.xz + distance*dir.xz - windAxis()*frame.travel)/89. + frame.skySeed;
+  // Broad banks leave a break around the low sun in the glitter study.
+  // The viewing and shadow rays must sample the same scale.
+  let scale = select(89.,200.,frame.light==1.);
+  return (p.xz + distance*dir.xz - windAxis()*frame.travel)/scale + frame.skySeed;
 }
 
 fn density(uv: vec2f) -> f32 {
@@ -45,7 +48,7 @@ fn vapour(base: vec3f, origin: vec3f, ray: vec3f) -> vec3f {
   let uv = cloudPoint(origin,ray);
   let sun = sunlight();
   let alignment = saturate(dot(sun,ray));
-  let haze = smoothstep(.015,.19,elevation);
+  let haze = smoothstep(.015,select(.19,.105,frame.light==1.),elevation);
   let field = density(uv);
   let wisps = detail(uv*13.+field*4.);
   let thickness = field+.13*(wisps-.5)+.052*(noise(uv*61.)-.5);
@@ -61,7 +64,8 @@ fn vapour(base: vec3f, origin: vec3f, ray: vec3f) -> vec3f {
   let shade = mix(vec3f(.68,.706,.735),vec3f(.32,.296,.355),warm);
   let lit = mix(vec3f(1.,.998,.96),vec3f(1.,.695,.438),warm);
   let bounce = mix(shade,lit,edge*(1.-.48*warm));
-  let tint = bounce*mix(vec3f(1.),vec3f(.68,.57,.65),dusk());
+  let backlit = select(bounce,bounce*vec3f(.52,.41,.35),frame.light==1.);
+  let tint = backlit*mix(vec3f(1.),vec3f(.68,.57,.65),dusk());
   let distanceFade = mix(haze,smoothstep(.04,.45,elevation)*.93,step(cloudBase,origin.y));
   return mix(base,tint+lining*vec3f(.99,.69,.35),distanceFade*alpha);
 }
