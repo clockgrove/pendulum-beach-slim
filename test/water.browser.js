@@ -16,7 +16,7 @@ const probes = scene + /* wgsl */ `
 
 fn strip(x: f32, z: f32) -> f32 {
   let q = vec3f(x,bed(vec2f(x,z)),z);
-  return focus(q,-q.y,.0005,directSun(rockLight(q,-1)));
+  return focus(q,-q.y,.0005,rockLight(q,-1));
 }
 
 @compute @workgroup_size(64) fn probe(@builtin(local_invocation_index) i: u32) {
@@ -34,9 +34,13 @@ fn strip(x: f32, z: f32) -> f32 {
     samples[4] = vec4f(column(sandColor,.001),0.);
     samples[5] = vec4f(column(sandColor,.24),0.);
     samples[6] = vec4f(column(sandColor,.55),0.);
+    let surface = vec3f(-.96,0.,1.85);
+    samples[7] = vec4f(shallow(surface,-up,.0005),0.);
+    // An unresolved footprint filters out the short surface waves.
+    samples[8] = vec4f(shallow(surface,low,1.),0.);
   }
   let x = -.96+(f32(i)-32.)*.004;
-  samples[7u+i] = vec4f(strip(x,1.85),strip(x,7.85),ripples(vec2f(x,1.85),.012));
+  samples[9u+i] = vec4f(strip(x,1.85),strip(x,7.85),ripples(vec2f(x,1.85),.012));
 }
 `;
 
@@ -47,7 +51,7 @@ async function run(code, rock) {
   const pipeline = await device.createComputePipelineAsync({
     layout: "auto", compute: { module, entryPoint: "probe" },
   });
-  const size = (7 + 64) * 16;
+  const size = (9 + 64) * 16;
   const buffer = (size, usage) => device.createBuffer({ size, usage });
   const frame = buffer(96, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
   const rocks = buffer(32, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
@@ -128,11 +132,13 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
     close(a[4+i], sand, .015);
     close(a[8+i], a[12+i], .005);
     close(a[16+i], sand, .002);
+    close(a[32+i], a[12+i], .005);
   }
+  assert.ok(a[28] > a[30] && a[28] < a[32], "sand visible through the sheet when looking down");
   assert.ok(a[11] > a[15] + 1, "reflected solar highlight");
   assert.ok(a[21] > Math.max(a[20], a[22]), "green shallows");
   assert.ok(a[26] > Math.max(a[24], a[25]), "blue at depth");
-  const strip = (values, channel) => values.slice(28).filter((_, i) => i % 4 === channel);
+  const strip = (values, channel) => values.slice(36).filter((_, i) => i % 4 === channel);
   for (const frame of [a, b]) {
     assert.ok(Math.max(...strip(frame, 0)) > .25, "sunlit threads");
     assert.deepEqual(strip(frame, 1), Array(64).fill(0), "no focused light in the rock shadow");
