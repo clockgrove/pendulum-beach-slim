@@ -102,14 +102,10 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   return vec4f(h,slope,swell);
 }
 
-@vertex fn seaVertex(@builtin(vertex_index) index: u32,
-                     @builtin(instance_index) ring: u32) -> Surface {
-  let n = f32(ring + index%2u);
-  let bearing = 6.2831853*fract(f32(index/2u)/frame.sectors);
-  let radial = .12*exp(8.6*(1.-n/frame.rings));
-  let radius = select(select(radial,0.,n==frame.rings),50000.,n==0.);
-  let delta = radius*vec2f(sin(bearing),cos(bearing));
-  let p = origin()+delta;
+// Spray and mesh vertices must agree on the height of the crest,
+// including the transition into the shallow-water grid.
+fn seaSurface(p: vec2f, radius: f32) -> Surface {
+  let delta = p-origin();
   let far = 1.-smoothstep(34.,90.,radius/frame.eye);
   // Ease displacement immediately around a crouching observer so
   // the near edge cannot fold through the eye.
@@ -140,6 +136,18 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   v.offset = vec3f(delta.x,level-frame.eye,delta.y);
   v.slope = w.yz;
   v.swell = w.w;
+  return v;
+}
+
+@vertex fn seaVertex(@builtin(vertex_index) index: u32,
+                     @builtin(instance_index) ring: u32) -> Surface {
+  let n = f32(ring + index%2u);
+  let bearing = 6.2831853*fract(f32(index/2u)/frame.sectors);
+  let radial = .12*exp(8.6*(1.-n/frame.rings));
+  let radius = select(select(radial,0.,n==frame.rings),50000.,n==0.);
+  let delta = radius*vec2f(sin(bearing),cos(bearing));
+  let p = origin()+delta;
+  var v = seaSurface(p,radius);
   let basis = camera();
   let local = v.offset * basis;
   let xy = local.xy*2.*focal()/frame.size;
@@ -230,6 +238,15 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   return color;
 }
 
+fn breakStrength(swell: f32, slope: vec2f, curl: f32, turbulence: f32, group: f32) -> f32 {
+  return swell+.32*dot(-slope,windAxis())+
+    .54*(curl-.5)+.29*(turbulence-.5)+.76*(group-.5);
+}
+
+fn whitecap(strength: f32) -> f32 {
+  return smoothstep(1.157,1.37,strength+.61*smoothstep(10.,17.,frame.wind))*smoothstep(7.,14.,frame.wind);
+}
+
 @fragment fn seaFragment(v: Surface) -> @location(0) vec4f {
   let ray = normalize(v.offset);
   let p = origin()+v.offset.xz;
@@ -263,9 +280,8 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     color = mix(color,body*(.47+.76*curl+.19*white),transmission*.978);
   }
   let foamGroup = detail(flow*.39);
-  let breaking = v.swell+.32*dot(-v.slope,windAxis())+
-    .54*(curl-.5)+.29*(turbulence-.5)+.76*(foamGroup-.5);
-  let crest = smoothstep(1.157,1.37,breaking+.61*smoothstep(10.,17.,frame.wind))*smoothstep(7.,14.,frame.wind);
+  let breaking = breakStrength(v.swell,v.slope,curl,turbulence,foamGroup);
+  let crest = whitecap(breaking);
   let bubbles = noise(flow*32.+3.*turbulence);
   let foamLight = .53+.24*white+.16*bubbles+.26*curl+.12*foamGroup;
   let foam = vec3f(1.,.985,.924)*foamLight;
@@ -290,7 +306,10 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   if (shoal>0.) {
     let d = water(waterXZ);
     waterCover = mix(1.,smoothstep(.0001,.003,d.x),shoal);
-    let foamCover = smoothstep(.08,.58,d.w)*smoothstep(.18,.64,lace(waterXZ,d.yz)+.21*d.w);
+    let amount = froth(waterXZ).x;
+    let air = max(d.w,amount*.76);
+    let foamCover = smoothstep(.08,.58,air)*
+      smoothstep(.18,.64,lace(waterXZ,d.yz,amount,footprint)+.21*air);
     color = mix(color,vec3f(1.,.917,.81)*foamLight,foamCover*shoal);
   }
   color = mix(color,distant(ray),mix(.46*haze,1.,far));

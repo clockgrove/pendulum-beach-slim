@@ -65,6 +65,7 @@ async function start() {
     },
   });
   const ocean = await translucent("seaVertex", "seaFragment");
+  const crests = await translucent("crestVertex", "crestFragment");
   const spray = await translucent("sprayVertex", "sprayFragment");
   const uniform = device.createBuffer({
     size: frameBytes,
@@ -93,10 +94,13 @@ async function start() {
 
   const group = rockGroup(pipeline, waterEntry);
   const sprayGroup = rockGroup(spray);
-  const seaGroup = device.createBindGroup({
-    layout: ocean.getBindGroupLayout(0),
+  const waterGroup = pipeline => device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: uniform } }, waterEntry],
   });
+
+  const seaGroup = waterGroup(ocean);
+  const crestGroup = waterGroup(crests);
 
   function drawSea(pass, sectors, rings) {
     pass.setPipeline(ocean);
@@ -249,7 +253,10 @@ async function start() {
       pass.setBindGroup(0, group);
       pass.draw(3);
       drawSea(pass, data[14], data[15]);
-      if (weather.wind > 11 && rocks.length) {
+      if (weather.wind > 11) {
+        pass.setPipeline(crests);
+        pass.setBindGroup(0, crestGroup);
+        pass.draw(4, 64 * 64);
         pass.setPipeline(spray);
         pass.setBindGroup(0, sprayGroup);
         pass.draw(4, rocks.length);

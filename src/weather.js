@@ -92,6 +92,53 @@ struct Spray {
   @location(2) anchor: vec3f,
 }
 
+// World-locked jittered samples. A patch grows only where the wave
+// shader is breaking, then vanishes as that crest passes through.
+@vertex fn crestVertex(@builtin(vertex_index) i: u32,
+                       @builtin(instance_index) j: u32) -> Spray {
+  let tile = floor(origin()/1.25)+vec2f(f32(j%64u),f32(j/64u))-32.;
+  let seed = hash(tile);
+  let p = (tile+vec2f(seed,hash(tile+39.)))*1.25;
+  let r = distance(p,origin());
+  let surface = seaSurface(p,r);
+  let wind = windAxis();
+  let flow = p-wind*frame.time*1.7;
+  let curl = detail(flow*1.9);
+  let turbulence = detail(flow*vec2f(5.9,8.3)+curl*4.);
+  let strength = breakStrength(surface.swell,surface.slope,curl,turbulence,detail(flow*.39));
+  let world = p-vec2f(0.,frame.seed*7.31);
+  let bore = smoothstep(.12,.46,water(world).w);
+  let crest = mix(whitecap(strength),bore,localWater(world));
+  let gale = smoothstep(11.,19.,frame.wind);
+  let power = crest*gale*smoothstep(1.5,4.,-p.x)*(1.-smoothstep(26.,39.,r))*smoothstep(1.,4.,r);
+  let uv = vec2f(f32(i%2u)*2.-1.,f32(i/2u));
+  let lift = power*(.44+.68*seed);
+  let drift = wind*(.115*frame.wind*lift*uv.y);
+  let basis = camera();
+  let point = surface.offset + basis[0]*uv.x*lift*.88 + vec3f(drift.x,uv.y*lift,drift.y);
+  let local = point*basis;
+  var v: Spray;
+  v.position = vec4f(local.xy*2.*focal()/frame.size,nearPlane,local.z);
+  v.uv = uv;
+  v.flow = vec2f(power,seed);
+  v.anchor = vec3f(world.x,surface.offset.y+frame.eye,world.y);
+  return v;
+}
+
+@fragment fn crestFragment(v: Spray) -> @location(0) vec4f {
+  let uv = v.uv;
+  let q = uv*vec2f(4.,3.)+vec2f(v.flow.y*37.,-frame.time*6.);
+  let billow = detail(q);
+  let mist = detail(q*4.+billow*3.);
+  let drops = noise(q*69.);
+  let radius = length(vec2f(uv.x*(1.7-.9*uv.y),uv.y-.22));
+  let body = .49-radius+.51*(billow-.5)+.46*(mist-.5)+.34*(drops-.5);
+  let opacity = .74*v.flow.x*smoothstep(.0,.13,uv.y)*smoothstep(-.19,.14,body);
+  let light = mix(vec3f(.73,.81,.95),vec3f(1.,.898,.73),beam());
+  let color = light*(.79+.27*mist+.23*drops)*cloudLight(v.anchor);
+  return vec4f(surfaceLight(color)*frame.exposure,opacity);
+}
+
 @vertex fn sprayVertex(@builtin(vertex_index) i: u32,
                        @builtin(instance_index) j: u32) -> Spray {
   let rock = rocks[j];

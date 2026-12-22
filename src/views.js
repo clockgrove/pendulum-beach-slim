@@ -23,6 +23,7 @@ export const views = {
     x: 1.931, y: .86, z: -.4, yaw: -1.23, pitch: -.84, focal: 1.48, followGround: true,
     sun: [-.45, .83, .32], daylight: 1,
   },
+  lace: { x: 2.72, crouch: true, z: -.42, yaw: -1.06, pitch: -.32, focal: .84, followGround: true },
   swash: { x: 2.51, crouch: true, z: -2, yaw: -.45, pitch: -.19, followGround: true },
   caustics: {
     x: -.96, y: .22, z: .626, yaw: -.92245, pitch: -1.3755, focal: .51,

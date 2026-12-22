@@ -19,6 +19,7 @@ function fields(size) {
   return {
     h: new Float64Array(size), u: new Float64Array(size),
     v: new Float64Array(size), breaking: new Float64Array(size),
+    foam: new Float32Array(size),
   };
 }
 
@@ -35,6 +36,8 @@ class Stretch {
     this.bed = new Float64Array(span * width);
     this.state = fields(span * width);
     this.next = fields(span * width);
+    this.reach = new Float32Array(span);
+    this.residue = new Float32Array(span);
     this.sea = new Float64Array(span);
     this.lateral = new Float64Array(span + 1);
     this.filled = 0;
@@ -110,7 +113,7 @@ class Stretch {
       for (let i = 0; i < count; i++, n += stride) {
         // A completely dry stencil has no pressure or transport.
         if (!h && !mass && (i === count - 1 || !state.h[n + stride])) {
-          next.h[n] = un[n] = vn[n] = next.breaking[n] = 0;
+          next.h[n] = un[n] = vn[n] = next.breaking[n] = next.foam[n] = 0;
           floor = bed[n + stride];
           continue;
         }
@@ -158,6 +161,20 @@ class Stretch {
         const upstream = speed > 0 ? (i ? n - stride : n) : k;
         next.breaking[n] = Math.max(bore, (foam + Math.abs(speed) * ratio *
           (state.breaking[upstream] - foam)) * (1 - dt * .52));
+        // Transport the surface bubbles with incoming water, including
+        // the first flux into a dry cell. Outflow carries the local mixture.
+        const previous = i ? n - stride : n;
+        const incoming = Math.max(0, mass), returning = Math.max(0, -flux);
+        const retained = Math.max(0, h - ratio * (Math.max(0, flux) + Math.max(0, -mass)));
+        const carried = retained * state.foam[n] + ratio *
+          (incoming * state.foam[previous] + returning * state.foam[k]);
+        // Rock steps are steeper than any sand face. Only a current
+        // directed into the exposed step entrains air.
+        const stepUp = speed > 0 ? rise : bed[previous] - floor;
+        const impact = stepUp > .035 ? Math.min(1, stepUp / Math.max(.01, h)) *
+          Math.min(1, Math.max(0, (Math.abs(speed) - .06) * 2.4)) : 0;
+        next.foam[n] = depth > .0001 ? Math.min(1, Math.max(impact, bore * 2.8,
+          carried / depth * (1 - .19 * dt))) : 0;
         mass = flux;
         momentum = normal - pressure + .5 * gravity * right * right;
         lateral = tangent;
@@ -172,6 +189,24 @@ class Stretch {
     return maxSpeed;
   }
 
+  strand(dt) {
+    // Interpolate the outermost 4 mm contact line. Once it falls back,
+    // leave the froth in beach coordinates until a new run overtops it.
+    const { h, foam } = this.state;
+    for (let row = 0; row < span; row++) {
+      const start = row * width;
+      let n = start + width - 2;
+      while (n > start && h[n] < .004) n--;
+      this.residue[row] *= 1 - .32 * dt;
+      if (n === start || h[n + 1] >= .004) continue;
+      const edge = x0 + dx * (n - start + (h[n] - .004) / (h[n] - h[n + 1]));
+      if (edge >= this.reach[row] || this.residue[row] < .015) {
+        this.reach[row] = edge;
+        this.residue[row] = Math.min(1, foam[n] * 6);
+      }
+    }
+  }
+
   advance(seconds) {
     // Each directional sweep has its own CFL limit. The inlet can raise
     // the speed above the still-water value even on the first step.
@@ -181,6 +216,7 @@ class Stretch {
       const speed = this.sweep(true, dt);
       const substeps = Math.max(1, Math.ceil(dt * speed / (.7 * dz)));
       for (let i = 0; i < substeps; i++) this.signal = this.sweep(false, dt / substeps);
+      this.strand(dt);
       seconds -= dt;
       this.time += dt;
     }
@@ -204,9 +240,10 @@ export class Swash {
     // since the window last moved, before taking any differences.
     this.sea = new Float64Array(rows);
     this.lateral = new Float64Array(rows + 1);
-    this.upload = new Float32Array(size * 8);
+    this.upload = new Float32Array(size * 12);
     this.frame = this.upload.subarray(0, size * 4);
-    this.surface = this.upload.subarray(size * 4);
+    this.surface = this.upload.subarray(size * 4, size * 8);
+    this.froth = this.upload.subarray(size * 8);
     this.follow(along);
   }
 
@@ -315,6 +352,7 @@ export class Swash {
       h[k] = ha + hb;
       u[k] = h[k] ? (ha * left.u[i] + hb * right.u[j]) / h[k] : 0;
       v[k] = h[k] ? (ha * left.v[i] + hb * right.v[j]) / h[k] : 0;
+      this.state.foam[k] = a.weight * left.foam[i] + b.weight * right.foam[j];
       breaking[k] = a.weight * left.breaking[i] + b.weight * right.breaking[j];
     }
   }
@@ -324,6 +362,9 @@ export class Swash {
   snapshot() {
     const { h, u, v, breaking } = this.state;
     const elevation = i => this.bed[i] + h[i];
+    // Premultiply the reach so an empty neighbouring row doesn't
+    // drag a fading strand back to the origin during interpolation.
+    let reach, residue;
     for (let i = 0; i < size; i++) {
       this.frame[4 * i] = h[i];
       this.frame[4 * i + 1] = u[i];
@@ -340,6 +381,18 @@ export class Swash {
       this.surface[4 * i + 1] = (elevation(right) - elevation(left)) / ((right - left) * dx);
       this.surface[4 * i + 2] = (elevation(back) - elevation(front)) / ((back - front) / width * dz);
       this.surface[4 * i + 3] = breaking[i];
+      if (i % width === 0) {
+        reach = residue = 0;
+        for (const { band, weight, start } of this.visible) {
+          const row = start + i / width;
+          const amount = weight * band.residue[row];
+          reach += amount * band.reach[row];
+          residue += amount;
+        }
+      }
+      this.froth[4 * i] = this.state.foam[i];
+      this.froth[4 * i + 1] = reach;
+      this.froth[4 * i + 2] = residue;
     }
     return this.frame;
   }

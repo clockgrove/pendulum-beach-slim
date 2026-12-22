@@ -25,15 +25,58 @@ fn localWater(p: vec2f) -> f32 {
   return smoothstep(${grid.x0},-6.,p.x)*(1.-smoothstep(11.,15.,abs(p.y-frame.along)));
 }
 
-// Two overlapping cycles of advection keep local shear from stretching
-// the froth indefinitely. Follow the measured current in both directions.
-fn lace(p: vec2f, velocity: vec2f) -> f32 {
-  let phase = fract(frame.time*1.35);
-  let a = p - velocity*(phase-.5)*.74;
-  let b = p - velocity*(fract(phase+.5)-.5)*.74;
+fn froth(p: vec2f) -> vec3f {
+  return sampleGrid(p,${2 * grid.width * grid.rows}u).xyz;
+}
+
+// The two closest bubbles share a wall. Wrinkle those walls on a
+// finer scale and let gaps open in them as the mixture drains.
+fn cellWall(q: vec2f) -> f32 {
+  let p = q + .13*gradient(q*1.8);
+  let tile = floor(p);
+  var near = vec2f(8.);
+  for (var i=0; i<9; i++) {
+    let k = tile + vec2f(f32(i%3),f32(i/3))-1.;
+    let centre = k+.15+.7*vec2f(hash(k),hash(k+27.));
+    let d = dot(p-centre,p-centre);
+    near = vec2f(min(near.x,d),min(near.y,max(near.x,d)));
+  }
+  return 1.-smoothstep(.02,.24,near.y-near.x);
+}
+
+// Cross-fade two backtraces before either folds over in strong shear.
+// The velocity gradient stretches the bubbles along the spreading sheet.
+fn lace(p: vec2f, velocity: vec2f, amount: f32, footprint: f32) -> f32 {
+  let phase = fract(frame.time*.83);
+  let a = p - velocity*(phase-.5)*1.205;
+  let b = p - velocity*(fract(phase+.5)-.5)*1.205;
+  let blend = smoothstep(.1,.9,abs(phase*2.-1.));
   let scale = vec2f(21.,25.);
-  return mix(detail(a*scale + gradient(a*31.)*.32),
-             detail(b*scale + gradient(b*31.)*.32),abs(phase*2.-1.));
+  let pattern = mix(detail(a*scale + gradient(a*31.)*.32),
+                    detail(b*scale + gradient(b*31.)*.32),blend);
+  let resolved = (1.-smoothstep(.002,.012,footprint))*(1.-smoothstep(.22,.48,amount));
+  if (resolved<=0.) { return pattern; }
+  let wall = mix(cellWall(a*scale),cellWall(b*scale),blend);
+  return pattern + resolved*.24*(wall-.25);
+}
+
+fn stranded(p: vec2f, ground: vec3f, footprint: f32, light: f32) -> vec3f {
+  let line = froth(p).yz;
+  if (line.y < .015) { return ground; }
+  let reach = line.x/line.y;
+  if (abs(p.x-reach)>.15) { return ground; }
+  let bare = 1.-smoothstep(.001,.004,water(vec2f(reach,p.y)).x);
+  let curl = detail(p*vec2f(9.,6.));
+  let grain = noise(p*840.);
+  let edge = p.x-reach+.09*(curl-.5)+.016*(detail(p*62.)-.5);
+  let width = .012+.034*curl;
+  let feather = .004+min(.025,footprint);
+  let band = 1.-smoothstep(width-feather,width+feather,abs(edge));
+  let bubbles = detail(p*65.)+.3*cellWall(p*52.)+.19*(grain-.5);
+  let coverage = smoothstep(.48,.66,bubbles+line.y*.58+.32*(curl-.5));
+  let tint = mix(vec3f(1.,.916,.81),vec3f(.9,.92,1.),frame.day);
+  return mix(ground,tint*(.83+.23*grain)*(.51+.49*light),
+    bare*band*coverage*smoothstep(.015,.3,line.y));
 }
 
 fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
@@ -48,18 +91,19 @@ fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
   let d = sample.x - .004 + .005*(swirl-.5) + .0022*(chop-.5) + .0006*(grit-.5);
   let aa = .00024 + min(.004,footprint*.08);
   let wet = smoothstep(-aa,aa,d);
-  let aeration = sample.w;
+  let amount = froth(p).x;
+  let aeration = max(sample.w,amount*.76);
   let rush = smoothstep(-.24,.35,flow.x);
   let rim = (1.-smoothstep(.00082,.0016+aa,abs(d-.0013))) * smoothstep(.0001,.002,sample.x);
-  let cells = lace(p,flow);
+  let cells = lace(p,flow,amount,footprint);
   let thin = 1.-smoothstep(.018,.038,d);
-  let density = .113*thin + .34*(swirl-.5) + .11*(chop-.5);
+  let density = .12*thin - .16*(1.-smoothstep(.035,.18,amount)) + .34*(swirl-.5) + .11*(chop-.5);
   let web = smoothstep(.49,.56,cells+density+.14*(grit-.5));
   let strands = smoothstep(.37,.68,chop+.35*(cells-.5));
   let fringe = smoothstep(.003,.006,d);
   let raft = max(strands,fringe)*web*(1.-smoothstep(.018,.045,d))*(.28+.72*rush);
   let white = smoothstep(.1,.64,aeration) * smoothstep(.24,.61,cells+.22*aeration);
-  let bubbles = max(rim*(.36+.64*rush),max(raft,white)*wet);
+  let bubbles = max(rim*(.36+.64*rush),max(raft,white)*wet)*smoothstep(.006,.085,amount);
   let diffuse = mix(vec3f(1.,.916,.81),vec3f(.90,.92,1.),frame.day);
   let bubbleLight = 1.006+.21*(chop-.5)+.18*(grit-.5)+.18*(cells-.5);
   let tint = diffuse*bubbleLight*(.51+.49*light);

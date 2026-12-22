@@ -220,6 +220,9 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
     ground = sand(beach,wet,reflection,spread,light,false);
     ground = mix(ground,matte,frame.day*wet);
     ground = scatter(o+ray*dist,ray,dist,dist*pixel,ground,light).rgb;
+    if (depth<.006 && local>0. && beach.x<7. && ray.y<0.) {
+      ground = mix(ground,stranded(beach,ground,spread,light),local);
+    }
     if (dry) { return surfaceLight(ground)*illumination; }
   }
 
