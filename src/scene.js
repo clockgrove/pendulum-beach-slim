@@ -76,15 +76,15 @@ fn coast(ray: vec3f, background: vec3f, pixel: f32) -> vec3f {
 }
 
 fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32) -> vec3f {
-  let patch = detail(p*vec2f(.8,.3));
+  let mottle = detail(p*vec2f(.8,.3));
   let striae = noise(p*vec2f(11.,1.5));
   let ripple = sin(p.y*51.+p.x*13.+6.*noise(p*1.2));
   let relief = ripple * (1.-smoothstep(.015,.07,footprint));
   let grains = (hash(floor(p*515.))-.5) * (1.-smoothstep(.003,.02,footprint));
-  let dry = vec3f(.69,.522,.367) * (.74+.32*patch+.1*relief);
-  let dark = vec3f(.365,.26,.205) * (.8+.22*patch+.12*striae);
+  let dry = vec3f(.69,.522,.367) * (.74+.32*mottle+.1*relief);
+  let dark = vec3f(.365,.26,.205) * (.8+.22*mottle+.12*striae);
   let ground = mix(dry,dark,wet) + grains*.13;
-  let gloss = wet*wet*(.18+.4*patch+.08*striae);
+  let gloss = wet*wet*(.18+.4*mottle+.08*striae);
   return mix(ground,reflected,gloss);
 }
 

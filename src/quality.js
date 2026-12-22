@@ -46,7 +46,7 @@ export class Quality {
     this.frames++;
     this.elapsed += ms;
     if (ms > this.interval * 1.4) this.missed++;
-    if (this.elapsed < 990) return;
+    if (this.elapsed < 1000 - 1e-6) return;
 
     const misses = this.missed / this.frames;
     const average = this.elapsed / this.frames;
