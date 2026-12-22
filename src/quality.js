@@ -35,6 +35,7 @@ export class Quality {
     this.failures = tiers.map(() => 0);
     this.bestCost = tiers.map(() => Infinity);
     this.observed = this.interval;
+    this.sinceCheck = 0;
     this.restart();
   }
 
@@ -42,6 +43,7 @@ export class Quality {
     this.frames = this.missed = this.elapsed = this.matching = 0;
     this.smooth = this.slow = 0;
     this.costs = [];
+    this.fasterBatch = false;
   }
 
   recalibrate(timestamps) {
@@ -61,15 +63,22 @@ export class Quality {
     if (!this.promotionBlocked || ms <= 0) return;
     this.costs.push(ms);
     if (this.costs.length < 12) return;
-    const cost = this.costs.sort((a, b) => a - b)[5];
+    const batch = this.costs.sort((a, b) => a - b);
     this.costs = [];
     const best = this.bestCost[this.tier];
     if (!Number.isFinite(best)) {
-      this.bestCost[this.tier] = cost;
-    } else if (this.smooth >= 5 && cost < best * 0.7) {
-      this.bestCost[this.tier] = cost;
+      this.bestCost[this.tier] = batch[5];
+      return;
+    }
+    // Require 10 of 12 completions to beat the old median twice in a row.
+    // A failed probe then needs another sustained gain at this resolution.
+    const faster = batch[9] < best;
+    if (this.smooth >= 5 && faster && this.fasterBatch) {
+      this.bestCost[this.tier] = batch[5];
       this.tier++;
       this.restart();
+    } else {
+      this.fasterBatch = faster;
     }
   }
 
@@ -84,11 +93,13 @@ export class Quality {
 
     const misses = this.missed / this.frames;
     const average = this.elapsed / this.frames;
-    // Request one unloaded measurement for a new, steady cadence. Scattered
-    // misses and isolated stalls shouldn't pause drawing for a display check.
+    // Overload can mask a monitor switch at the same delivered frame rate.
+    // Keep the recheck timer across tier changes, but only pause a steady view.
+    this.sinceCheck += this.elapsed;
     const steady = this.frames >= 6 && this.matching > this.frames * 0.9;
-    const changed = steady && Math.abs(this.candidate / this.interval - 1) > 0.08 &&
-      Math.abs(this.candidate / this.observed - 1) > 0.08;
+    const checkDisplay = steady && Math.abs(this.candidate / this.interval - 1) > 0.08 &&
+      (Math.abs(this.candidate / this.observed - 1) > 0.08 || this.sinceCheck >= 15000 - 1e-6);
+    if (checkDisplay) this.sinceCheck = 0;
     if (steady) this.observed = this.candidate;
     this.frames = this.missed = this.elapsed = this.matching = 0;
     this.slow = misses > 0.1 || average > this.interval * 1.12 ? this.slow + 1 : 0;
@@ -110,6 +121,6 @@ export class Quality {
         this.restart();
       }
     }
-    return changed;
+    return checkDisplay;
   }
 }

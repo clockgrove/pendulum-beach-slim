@@ -17,9 +17,11 @@ or HTTPS and open `index.html` in a WebGPU browser. No build step is needed.
   over the last half second. High, Medium and Low render the same scene at 100%, 75% and 50% of native
   dimensions, limited by the adapter. Select Auto to resume tuning.
 - Auto samples the display cadence before drawing, starts high and steps down after two slow seconds.
-  It rechecks the display with drawing paused briefly when the frame cadence changes.
+  It briefly pauses drawing to recheck the display when a new steady frame rate differs from
+  the target, then every 15 seconds while the mismatch persists.
   After dropping a tier, Auto tries to move back up after 10 smooth seconds and again after 20.
-  If both attempts fail, it waits for faster GPU completions or a change in display refresh rate.
+  If both attempts fail, it waits for two consecutive batches of faster GPU completions or
+  a change in display refresh rate. Each failed probe requires a further speedup to try again.
   Software renderers stay on Low.
 
 ## Reproduce a frame

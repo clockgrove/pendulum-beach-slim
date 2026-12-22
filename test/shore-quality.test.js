@@ -103,6 +103,35 @@ test("sustained tier-dependent load stops promotions until capacity improves", (
   }
 });
 
+test("modest sustained GPU speedups reopen a blocked promotion once", () => {
+  const dt = 1000 / 60;
+  const q = new Quality(dt, false);
+  function render(seconds, high, medium) {
+    const changes = [];
+    for (let ticks = 0; ticks < seconds * 60;) {
+      const before = q.tier;
+      const cost = before === 2 ? high : medium;
+      const refreshes = Math.ceil(cost / dt);
+      if (q.sample(refreshes * dt)) q.recalibrate([0, dt, 2 * dt, 3 * dt]);
+      ticks += refreshes;
+      if (before === q.tier && ticks % 15 === 0) q.recordCost(cost);
+      if (q.tier !== before) changes.push(q.tier);
+    }
+    return changes;
+  }
+
+  assert.deepEqual(render(60, 18, 10), [1, 2, 1, 2, 1]);
+  assert.deepEqual(render(3, 14.4, 8), []); // One fast batch is transient.
+  assert.deepEqual(render(30, 18, 10), []);
+  assert.deepEqual(render(120, 14.4, 8), [2]);
+  assert.equal(q.tier, 2);
+
+  q.choose("auto");
+  render(60, 18, 10);
+  assert.deepEqual(render(120, 18, 8), [2, 1]); // The probe failed.
+  assert.deepEqual(render(60, 16, 7.5), [2]);
+});
+
 test("display switches recalibrate against unloaded frames before lowering quality", () => {
   const q = new Quality(1000 / 120, false);
   function render(hz, unloadedHz) {
@@ -129,10 +158,28 @@ test("display switches recalibrate against unloaded frames before lowering quali
   assert.equal(render(60, 120), 1);
   assert.ok(Math.abs(q.interval - 1000 / 120) < 0.001);
   assert.equal(q.tier, 0);
-  q.recalibrate([0, 16.7, 33.3, 50]);
+  for (let i = 0; i < 60 * 10; i++) {
+    if (q.sample(1000 / 60)) q.recalibrate([0, 16.7, 33.3, 50]);
+  }
   assert.equal(q.tier, 2);
   q.choose("1");
   q.recalibrate([0, 8.3, 16.7, 25]);
   assert.equal(q.tier, 1);
   assert.equal(q.automatic, false);
+});
+
+test("persistent 60 fps reveals a switch from an overloaded 120 Hz display to 60 Hz", () => {
+  const q = new Quality(1000 / 120, false);
+  const checks = [];
+  for (let frame = 1; frame <= 122 * 60; frame++) {
+    if (q.sample(1000 / 60)) {
+      checks.push(frame / 60);
+      const dt = 1000 / (frame <= 120 ? 120 : 60);
+      q.recalibrate(Array.from({ length: 7 }, (_, i) => i * dt));
+    }
+    if (frame === 120) assert.equal(q.tier, 1);
+    if (frame >= 16 * 60) assert.equal(q.tier, 2);
+  }
+  assert.deepEqual(checks, [1, 16]);
+  assert.ok(Math.abs(q.interval - 1000 / 60) < 0.001);
 });
