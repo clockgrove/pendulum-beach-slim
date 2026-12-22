@@ -8,6 +8,10 @@ export const views = {
     sun: [-.45, .83, .32], daylight: 1,
   },
   swash: { x: 2.51, crouch: true, z: -2, yaw: -.45, pitch: -.19, followGround: true },
+  mirror: {
+    x: 2.85, y: .41, z: -8, yaw: -3.04, pitch: -.315, focal: 1.04, followGround: true,
+    sun: [-.71, .1, -.7], haze: 1,
+  },
   caustics: {
     x: -.96, y: .22, z: .626, yaw: -.92245, pitch: -1.3755, focal: .51,
     sun: [-.2, .87, .56], daylight: .55,

@@ -121,7 +121,7 @@ async function start() {
       x, zoom, weather.sun, weather.light,
       weather.wind, weather.angle, ...grid(width, height),
       x, 1, preset.daylight ?? 0, rocks.length,
-      ...sun, preset.exposure ?? 1, swash.z0, 0, 0, 0]);
+      ...sun, preset.exposure ?? 1, swash.z0, preset.haze ?? 0, 0, 0]);
   }
 
   if (benchmark) {

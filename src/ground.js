@@ -24,7 +24,7 @@ fn sandNormal(p: vec2f, pixel: f32) -> vec3f {
   return normalize(mix(n/.004,vec3f(-bedSlope,1,0),smoothstep(.014,.07,pixel)));
 }
 
-fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32, submerged: bool) -> vec3f {
+fn sand(p: vec2f, wet: f32, ray: vec3f, footprint: f32, shade: f32, submerged: bool) -> vec3f {
   let normal = sandNormal(p,footprint);
   let drift = detail(p*vec2f(.8,.36));
   let streaks = noise(p*vec2f(9.,1.5)+drift*4.);
@@ -34,15 +34,15 @@ fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32, submer
   let sunward = smoothstep(-.03,min(.31,.035+sun.y*1.35),dot(normal,sun));
   let dry = mix(vec3f(.315,.261,.213),vec3f(.55,.425,.281),sunward);
   let daylight = vec3f(.756,.739,.719)*(.84+.2*normal.y+.1*dot(normal,sun));
-  let dark = vec3f(.37,.257,.202) * (.84+.19*drift+.11*streaks);
-  let tint = mix(mix(dry,daylight,frame.day),dark,wet);
+  let dark = vec3f(.29,.224,.19) * (.84+.19*drift+.11*streaks);
+  let damp = smoothstep(0.,.54,wet);
+  let tint = mix(mix(dry,daylight,frame.day),dark,damp);
   let fine = noise(p*860.);
   let grit = noise(p*322.);
   let grains = (fine-.5)*.38*(1.-smoothstep(.001,.004,footprint)) +
     (grit-.5)*.21*(1.-smoothstep(.002,.012,footprint));
   let chips = smoothstep(.67,.84,pits)*(1.-smoothstep(.005,.022,footprint));
-  let texture = (grains*(.21+.79*max(sunward,frame.day))-.17*chips+.1*(streaks-.5)+.11*(pits-.5))*(1.-.68*wet);
-  let gloss = wet*wet*(.18+.4*drift+.08*streaks);
+  let texture = (grains*(.21+.79*max(sunward,frame.day))-.17*chips+.1*(streaks-.5)+.11*(pits-.5))*(1.-.68*damp);
   let fines = (noise(p*185.)-.5)*.118+(noise(p*74.)-.5)*.066;
   let mottled = wet*(fines+.09*(pits-.5))*(1.-smoothstep(.006,.037,footprint));
   let specks = smoothstep(.72,.88,noise(p*111.))*(1.-smoothstep(.001,.005,footprint));
@@ -54,7 +54,21 @@ fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32, submer
     let mineral = base*(.8+.24*drift+.13*streaks)+texture+mottled-.033*specks-.23*flecks;
     return mineral * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
   }
-  let color = mix(tint*(.88+.18*drift)+texture-.19*specks*(1.-smoothstep(4.6,5.25,p.x)),reflected,gloss)+mottled;
-  return color * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
+  let color = tint*(.88+.18*drift)+texture-.19*specks*(1.-smoothstep(4.6,5.25,p.x))+mottled;
+  let grainsLit = color * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
+
+  // The connected film breaks up before the grains dry. Its free surface
+  // bridges the steep grain ridges, following only the broad beach slope.
+  let film = smoothstep(.31,.72,wet+.15*(drift-.5)+.055*(pits-.5));
+  if (film<=0.) { return grainsLit; }
+  let relief = mix(vec3f(-bedSlope,1.,0.),normal,.054);
+  let ripple = vec2f(streaks-.5,noise(p*vec2f(17.,68.))-.5);
+  let n = normalize(relief+vec3f(ripple.x,0.,ripple.y)*.024);
+  let reflected = reflect(ray,n);
+  let facing = saturate(dot(n,-ray));
+  let sheen = .045+.955*(1.-smoothstep(.06,.72,facing));
+  let glint = exp(-1900.*dot(reflected-sun,reflected-sun))*shade;
+  let image = sky(reflected,.004+.024*(1.-film))+.95*gold*glint;
+  return mix(grainsLit,image,film*sheen);
 }
 `;

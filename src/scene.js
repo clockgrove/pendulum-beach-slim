@@ -29,7 +29,7 @@ struct Frame {
   wind: f32, angle: f32, sectors: f32, rings: f32,
   across: f32, seed: f32, day: f32, count: f32,
   studySun: vec3f, exposure: f32,
-  z0: f32,
+  z0: f32, haze: f32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -100,6 +100,17 @@ fn sky(ray: vec3f, pixel: f32) -> vec3f {
   let cloud = detail(uv*vec2f(.55,1.6)+frame.skySeed);
   let veil = smoothstep(.47,.84,cloud)*smoothstep(.055,.27,y);
   color = mix(color,vec3f(1.,.91,.82),veil*.22);
+  // Warm low cloud seen through coastal haze, shared by direct and reflected rays.
+  if (frame.haze>0.) {
+    let layer = ray.xz / max(.035,y);
+    let wisps = detail(layer*vec2f(3.5,5.4)+frame.skySeed);
+    let bank = detail(layer*vec2f(.76,1.22)+.36*wisps+frame.skySeed);
+    let cover = smoothstep(.54,.65,.78*bank+.22*wisps)*smoothstep(.07,.22,y);
+    let air = mix(vec3f(.96,.835,.69),vec3f(.436,.59,.706),smoothstep(.01,.34,y));
+    let lit = vec3f(1.,.875,.68)*(.89+.19*wisps);
+    color = mix(color,mix(air+.22*halo,lit,cover),frame.haze*.87);
+    color += vec3f(.42,.31,.18)*exp(-6.*d)*frame.haze;
+  }
   let disk = 1.-smoothstep(.008-pixel,.008+pixel,d);
   if (frame.light==1.) {
     let uvSun = vec2f(ray.z*5.,y*12.);
@@ -193,10 +204,8 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
     .13*(noise(beach*610.)-.5) + .05*(detail(beach*39.)-.5);
   var ground = vec3f(0.);
   if (dry || depth<.012 || (local<1. && still<1.)) {
-    let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
-    let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
-    ground = sand(beach,wet,reflection,spread,light,false);
-    ground = mix(ground,matte,frame.day*wet);
+    let wet = sandMoisture(beach)*localWater(beach);
+    ground = sand(beach,wet,ray,spread,light,false);
     ground = scatter(o+ray*dist,ray,dist,dist*pixel,ground,light).rgb;
     if (dry) { return ground; }
   }
