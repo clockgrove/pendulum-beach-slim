@@ -244,10 +244,10 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let gale = smoothstep(12.,18.,frame.wind)*smoothstep(2.,7.,-p.x)*
     (1.-smoothstep(30.,60.,-p.x));
   if (gale>0.) {
-    let line = flow*vec2f(1.64,.26)+.07*curl;
+    let line = flow*vec2f(1.95,.29)+.04*curl;
     let ribbons = .68*noise(line)+.32*noise(line*2.13+13.);
-    let streak = smoothstep(.73,.843,ribbons+.13*(foamGroup-.5));
-    let broken = max(streak,crest*.48);
+    let streak = smoothstep(.696,.825,ribbons+.13*(foamGroup-.5));
+    let broken = max(streak,crest*.32);
     color = mix(color+vec3f(.032,.022,.014)*gale,foam,broken*gale);
   }
   color = mix(color,foam,caps*(1.-far)*(1.-.93*gale));
