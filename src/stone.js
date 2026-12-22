@@ -51,10 +51,10 @@ fn rockHit(o: vec3f, ray: vec3f, limit: f32) -> vec2f {
 // Project the finite solar disc into each blocker's local coordinates.
 // Farther blockers subtend less of the disc. A second term closes the
 // narrow skylight gap around the base even on the sunlit side.
-fn visibility(p: vec3f, self: i32) -> f32 {
+fn visibility(p: vec3f, receiver: i32) -> f32 {
   var light = 1.;
   for (var i=0; i<i32(frame.count); i++) {
-    if (i==self) { continue; }
+    if (i==receiver) { continue; }
     let rock = rocks[i];
     let delta = rock.center-p;
     let u = delta/rock.radius;
