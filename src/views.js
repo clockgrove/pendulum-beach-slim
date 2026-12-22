@@ -6,5 +6,5 @@ export const views = {
   intertidal: { x: .28, y: .307, z: 6.53, yaw: -Math.PI/2, pitch: -.08,
     focal: 2.02, sun: [.7,.68,.23], daylight: .65 },
   pebbles: { x: 4.44, y: .65, z: -1.92, pitch: -.54, daylight: 1, sun: [-.45,.83,.32] },
-  strand: { x: 2.983, y: .37, z: -7.046, focal: .83, exposure: 1.22, pitch: -Math.PI/2, daylight: .6, sun: [.55,.71,.38] },
+  strand: { x: 2.988, y: .37, z: -7.046, focal: .83, exposure: 1.235, pitch: -Math.PI/2, daylight: .6, sun: [.55,.71,.38] },
 };
