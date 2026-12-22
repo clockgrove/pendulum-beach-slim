@@ -36,7 +36,7 @@ fn folds(p: vec2f) -> f32 {
 }
 
 fn focus(q: vec3f, depth: f32, footprint: f32, direct: f32) -> f32 {
-  let strength = direct*smoothstep(0.,.016,depth)*(1.-smoothstep(.12,.48,depth))
+  let strength = direct*smoothstep(0.,.009,depth)*(1.-smoothstep(.12,.48,depth))
     *(1.-smoothstep(.002,.013,footprint));
   if (strength<=0.) { return 0.; }
   // Back-project towards the sun through the mean surface. The same
@@ -46,19 +46,19 @@ fn focus(q: vec3f, depth: f32, footprint: f32, direct: f32) -> f32 {
   let slope = ripples(p,.012);
   let uv = (p+.061*slope-.084*windAxis()*frame.time)*12.;
   let warp = vec2f(noise(uv*1.7),noise(uv*1.7+31.));
-  let lens = uv+.35*warp;
+  let lens = uv+.35*warp+.065*vec2f(noise(uv*6.),noise(uv*6.+9.));
   let gap = folds(lens);
-  let width = .016+.029*noise(uv*2.);
+  let width = .013+.038*noise(uv*2.);
   let blur = footprint*18.;
   let core = exp(-pow(gap/(width+blur),2.))*width/(width+blur);
   let halo = exp(-gap*9.);
   // Small capillaries remain in focus in the last centimetres of wash.
-  var light = .52*core+.106*halo;
-  if (depth<.035 && footprint<.003) {
+  var light = (.42+.28*noise(uv*2.+7.))*core+.112*halo;
+  if (depth<.028 && footprint<.003) {
     let fine = folds(lens*4.9+warp);
-    let lace = exp(-fine*13.);
-    let thin = (1.-smoothstep(.01,.035,depth))*(1.-smoothstep(.0006,.003,footprint));
-    light = mix(light,light*.42+.36*lace,thin);
+    let lace = exp(-fine*11.);
+    let thin = (1.-smoothstep(.008,.028,depth))*(1.-smoothstep(.0006,.003,footprint));
+    light = mix(light,light*.39+.46*lace,thin);
   }
   return strength*light;
 }
@@ -76,7 +76,8 @@ fn shallow(surface: vec3f, ray: vec3f, footprint: f32) -> vec3f {
   let direct = saturate((light-.12)/.88);
   let base = sand(q.xz,1.,vec3f(0.),footprint,shade,true);
   let net = focus(q,surface.y-q.y,footprint,direct);
-  let bedLight = max(vec3f(0.),base+vec3f(1.,.937,.783)*net);
+  let diffuse = frame.day*(1.-smoothstep(0.,.023,surface.y-q.y));
+  let bedLight = max(vec3f(0.),base+diffuse*vec3f(.075,.093,.16)*shade+vec3f(1.,.937,.783)*net);
   let through = column(bedLight,path);
   let reflected = reflect(ray,n);
   let skyLight = sky(reflected,.01);

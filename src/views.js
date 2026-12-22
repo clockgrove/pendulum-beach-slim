@@ -2,8 +2,8 @@
 // direction to the sun, diffuse daylight fraction and exposure.
 export const views = {
   caustics: {
-    x: -.919, y: .22, z: .62, yaw: -.86, pitch: -1.37, focal: .51,
-    sun: [.28, .75, .9], daylight: .55,
+    x: -.96, y: .22, z: .626, yaw: -.86, pitch: -1.37, focal: .51,
+    sun: [-.2, .87, .56], daylight: .55,
   },
   inland: { x: .38, y: 1.65, z: 10.2, yaw: 1.45, pitch: -.45 },
   ripples: {

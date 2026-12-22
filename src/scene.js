@@ -211,9 +211,10 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let froth = p*vec2f(22.,15.) - vec2f(t*.57,t*.14);
   let lace = mix(detail(froth),.5,smoothstep(.006,.066,spread));
   let foam = smoothstep(.47,.69,lace+.65*(turbulence-.43));
-  let rim = 1.-smoothstep(.008,.046+aa,abs(depth+.055*(lace-.5)));
+  let lip = abs(depth+.055*(lace-.5));
+  let rim = 1.-smoothstep(.002,.014+aa,lip);
   let trail = exp(-abs(depth)*2.9)*smoothstep(-aa,aa,depth);
-  let bubbles = max(rim*.82,foam*trail*mix(1.,.44,frame.day)+breaker*(.36+.62*foam));
+  let bubbles = max(rim*.82,foam*trail*mix(1.,.38,frame.day)+breaker*(.36+.62*foam));
   color = mix(color,vec3f(.96,.87,.754)*(.73+lace*.34),
               min(1.,bubbles)*(1.-smoothstep(.07,.59,footprint)));
   return color;
