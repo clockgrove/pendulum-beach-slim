@@ -50,15 +50,23 @@ function voice(context, seconds, volume, filterType, frequency, release) {
   source.start();
 
   let previous = 0;
-  return ({ level, position }, now) => {
-    gain.gain.setTargetAtTime(volume * level, now, level > previous ? .018 : release);
+  return ({ level, position }, now, immediate) => {
+    function set(param, value, seconds) {
+      if (immediate) {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(value, now);
+      } else {
+        param.setTargetAtTime(value, now, seconds);
+      }
+    }
+    set(gain.gain, volume * level, level > previous ? .018 : release);
     previous = level;
     if (!position) return;
-    pan.positionX.setTargetAtTime(position[0], now, .02);
-    pan.positionY.setTargetAtTime(position[1], now, .02);
-    pan.positionZ.setTargetAtTime(position[2], now, .02);
-    if (filter) filter.frequency.setTargetAtTime(frequency * (.75 + level * .65), now, .08);
-    else source.playbackRate.setTargetAtTime(.65 + .7 * level, now, .06);
+    set(pan.positionX, position[0], .02);
+    set(pan.positionY, position[1], .02);
+    set(pan.positionZ, position[2], .02);
+    if (filter) set(filter.frequency, frequency * (.75 + level * .65), .08);
+    else set(source.playbackRate, .65 + .7 * level, .06);
   };
 }
 
@@ -67,21 +75,26 @@ export function createSurf(context) {
   const wash = voice(context, 5, .23, "bandpass", 2100, .08);
   const stones = voice(context, 11, .48, null, 0, .035);
   const wind = voice(context, 13, 1.15, "lowpass", 570, .18);
-  return (frame, now = context.currentTime) => {
-    breaker(frame.breaker, now);
-    wash(frame.wash, now);
-    stones(frame.stones, now);
-    wind(frame.wind, now);
+  return (frame, now = context.currentTime, immediate = false) => {
+    breaker(frame.breaker, now, immediate);
+    wash(frame.wash, now, immediate);
+    stones(frame.stones, now, immediate);
+    wind(frame.wind, now, immediate);
   };
 }
 
 export function beachAudio(button) {
-  let context, play, muted = false;
+  let context, play, latest, muted = false;
   function sync() {
     if (!context) return;
     button.textContent = muted ? "Unmute" : "Mute";
-    if (muted || document.hidden) context.suspend();
-    else context.resume();
+    if (muted || document.hidden) {
+      context.suspend();
+    } else {
+      // Suspension freezes the audio clock, but the scene can keep moving.
+      if (latest) play(latest, context.currentTime, true);
+      context.resume();
+    }
   }
 
   function toggle() {
@@ -113,8 +126,9 @@ export function beachAudio(button) {
   document.addEventListener("visibilitychange", sync);
 
   return (swash, data) => {
-    if (!play || muted || document.hidden) return;
+    if (!play) return;
     const eye = { yaw: data[4], pitch: data[5], y: data[6], z: data[7], x: data[8] };
-    play(soundFrame(swash, eye, { wind: data[12], angle: data[13] }));
+    latest = soundFrame(swash, eye, { wind: data[12], angle: data[13] });
+    if (!muted && !document.hidden) play(latest);
   };
 }
