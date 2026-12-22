@@ -83,7 +83,7 @@ test("WebGPU shore renders live, freezes reproducibly and responds to controls",
   const result = Promise.withResolvers();
   const server = createServer(async (req, res) => {
     if (req.url === "/") {
-      res.setHeader("content-type", "text/html");
+      res.setHeader("content-type", "text/html; charset=utf-8");
       res.end(`<!doctype html><body><script>(${smoke})()
         .then(() => fetch('/result?ok'))
         .catch(e => fetch('/result?' + encodeURIComponent(e.stack)))</script>`);
