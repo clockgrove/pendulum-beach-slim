@@ -118,20 +118,12 @@ fn water(p: vec2f, ray: vec3f, footprint: f32) -> vec3f {
   let lane = exp(-pow(across/width,2.));
   let alignment = vec2f(across,(-ray.y-sun.y)*.45) + slope*vec2f(.18,.31);
   let sparkle = exp(-dot(alignment,alignment)*1450.);
-  sea += gold*(lane*(.16+facing*.48)+sparkle*1.65);
+  sea += gold*(lane*(.41+facing*.69)+sparkle*1.65);
   return mix(sea,vec3f(.367,.336,.29)+gold*lane*.28,smoothstep(.16,1.8,footprint));
 }
 
-fn shore(o: vec3f, ray: vec3f, pixel: f32) -> vec3f {
+fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let t = frame.time;
-  let dist = sandDistance(o,ray);
-  let hit = rockHit(o,ray,min(dist,48.));
-  if (hit.y>=0.) {
-    let q = o+hit.x*ray;
-    if (q.y>=0. || ray.y>=0.) {
-      return rockColor(q,ray,i32(hit.y),hit.x*pixel);
-    }
-  }
   let beach = o.xz+ray.xz*dist;
   let seaDistance = o.y/max(.0001,-ray.y);
   let p = o.xz+ray.xz*seaDistance;
@@ -184,11 +176,20 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32) -> vec3f {
   var color = sky(ray,pixel);
   let horizon = .055*max(ray.x,0.);
   let o = vec3f(frame.across,frame.eye,frame.along);
+  let dist = sandDistance(o,ray);
   if (ray.y < horizon+pixel) {
-    color = mix(shore(o,ray,pixel),color,smoothstep(horizon-pixel,horizon+pixel,ray.y));
+    color = mix(shore(o,ray,pixel,dist),color,smoothstep(horizon-pixel,horizon+pixel,ray.y));
   }
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,pixel);
+  }
+  let hit = rockHit(o,ray,min(dist,42.));
+  if (hit.y>=0.) {
+    let q = o+hit.x*ray;
+    if (q.y>0.) {
+      let rock = rockColor(q,ray,i32(hit.y),hit.x*pixel);
+      color = mix(color,rock,(1.-smoothstep(30.,42.,hit.x))*smoothstep(0.,.024,q.y));
+    }
   }
   // Stable sub-code-value dither for smooth gradients in an 8-bit target.
   return vec4f(color*frame.exposure+(hash(position.xy)-.5)/255.,1.);

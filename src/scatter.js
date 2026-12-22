@@ -8,16 +8,16 @@ fn shell(q: vec3f, id: f32, normal: vec3f, pixel: f32) -> vec3f {
   let radial = length(v);
   let r = radial/(sqrt(max(.001,1.-dot(hinge,hinge)+
     pow(abs(dot(hinge,normalize(v))),2.)))-dot(hinge,normalize(v)));
-  let wave = (r+.29*r*r)*66.+.32*sin(a*11.+id*72.);
+  let wave = (r+.29*r*r)*93.+.32*sin(a*11.+id*72.);
   let fade = 1.-smoothstep(.0004,.0015,pixel);
-  let ridges = .084*sin(wave)-.12*pow(.5+.5*cos(wave),5.);
+  let ridges = .064*sin(wave)-.12*pow(.5+.5*cos(wave),5.);
   let stripes = noise(vec2f(a*5.,id*227.));
   let rings = noise(vec2f(r*8.,id*83.));
   let stain = smoothstep(.43,.84,.62*stripes+.45*rings);
   let ivory = mix(vec3f(.77,.83,.89),vec3f(1.,.847,.616),id);
   let pigment = mix(ivory,vec3f(.68,.28,.094),stain);
   let rim = smoothstep(.85,.96,r);
-  let lit = .61+.42*max(0.,dot(normal,sun))+.12*normal.y;
+  let lit = .65+.46*max(0.,dot(normal,sun))+.12*normal.y;
   var nacre = pigment*lit+fade*ridges+.1*rim;
   if (id<.28) {
     let bowl = mix(vec3f(.36,.095,.13),vec3f(.64,.31,.23),r*r);
@@ -28,7 +28,7 @@ fn shell(q: vec3f, id: f32, normal: vec3f, pixel: f32) -> vec3f {
 
 fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32) -> vec3f {
   let p = o+ray*dist;
-  let bank = distance(p.xz,vec2f(3.,-7.))<.35;
+  let bank = distance(p.xz,vec2f(3.,-7.))<.47;
   let size = select(.14,.043,bank);
   let cell = floor(p.xz/size);
   var closest = dist;
@@ -38,13 +38,13 @@ fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32)
     for (var j=-1; j<=1; j++) {
       let c = cell+vec2f(f32(i),f32(j));
       let id = hash(c);
-      let pos = (c+.5+(vec2f(hash(c+33.),hash(c-9.))-.5)*.58)*size;
+      let pos = (c+.5+(vec2f(hash(c+33.),hash(c-9.))-.5)*.97)*size;
       let line = .5+.45*sin(pos.y*2.6+pos.x*1.34+noise(pos*1.6)*2.);
-      if (!bank && id>.16+.68*line) { continue; }
+      if (!bank && id>(.045+.55*line)*(1.-smoothstep(4.6,5.35,pos.x))) { continue; }
       let isShell = bank || hash(c+49.)<.18;
-      let r = size*select(.048+.37*pow(hash(c+56.),2.),.39+.29*id,bank);
-      let radius = vec3f(r,r*select(.72,.48,isShell),r*(.61+.34*hash(c+8.)));
-      let center = vec3f(pos.x,bed(pos)-radius.y*select(.32,.08,bank),pos.y);
+      let r = size*select(.047+.354*pow(hash(c+56.),2.4),.59+.32*id,bank);
+      let radius = vec3f(r,r*select(.72,.48,isShell),r*(.69+.29*hash(c+8.)));
+      let center = vec3f(pos.x,bed(pos)-radius.y*select(.39,-.12,bank),pos.y);
       let angle = id*32.;
       let a = cos(angle);
       let b = sin(angle);
@@ -52,10 +52,11 @@ fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32)
       let delta = turn*(center-p)/radius;
       let s = turn*sun/radius;
       let t = max(0.,dot(delta,s)/dot(s,s));
-      let penumbra = .04+t*.023/r;
+      let penumbra = .07+t*.041/r;
       let shadow = smoothstep(1.-penumbra,1.+penumbra,length(delta-t*s));
       let ao = smoothstep(.86,1.51,length(delta));
-      shade = min(shade,(.43+.57*ao)*(.37+.63*shadow));
+      let fade = smoothstep(.72,1.42,max(abs(p.x-pos.x),abs(p.z-pos.y))/size);
+      shade = min(shade,fade+(.43+.57*ao)*(.49+.51*shadow));
 
       let v = turn*ray/radius;
       let near = -dot(delta,v)/dot(v,v);

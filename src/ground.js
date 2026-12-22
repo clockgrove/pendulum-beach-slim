@@ -31,15 +31,15 @@ fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32) -> vec
   let pits = detail(p*vec2f(38.,57.));
   let sunward = smoothstep(-.03,.31,dot(normal,sun));
   let dry = mix(vec3f(.31,.255,.215),vec3f(.63,.489,.316),sunward);
-  let daylight = vec3f(.79,.77,.74)*(.84+.2*normal.y+.1*dot(normal,sun));
+  let daylight = vec3f(.756,.739,.719)*(.84+.2*normal.y+.1*dot(normal,sun));
   let dark = vec3f(.37,.257,.202) * (.84+.19*drift+.11*streaks);
   let tint = mix(mix(dry,daylight,frame.day),dark,wet);
   let fine = noise(p*860.);
   let grit = noise(p*322.);
-  let grains = (fine-.5)*.58*(1.-smoothstep(.001,.004,footprint)) +
-    (grit-.5)*.36*(1.-smoothstep(.002,.012,footprint));
+  let grains = (fine-.5)*.38*(1.-smoothstep(.001,.004,footprint)) +
+    (grit-.5)*.21*(1.-smoothstep(.002,.012,footprint));
   let chips = smoothstep(.67,.84,pits)*(1.-smoothstep(.005,.022,footprint));
-  let texture = (grains-.26*chips+.1*(streaks-.5)+.11*(pits-.5))*(1.-.68*wet);
+  let texture = (grains-.17*chips+.1*(streaks-.5)+.11*(pits-.5))*(1.-.68*wet);
   let gloss = wet*wet*(.18+.4*drift+.08*streaks);
   let color = mix(tint*(.88+.18*drift)+texture,reflected,gloss);
   return color * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
