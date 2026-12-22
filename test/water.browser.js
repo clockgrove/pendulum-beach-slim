@@ -16,7 +16,7 @@ const probes = scene + /* wgsl */ `
 
 fn strip(x: f32, z: f32) -> f32 {
   let q = vec3f(x,bed(vec2f(x,z)),z);
-  return focus(q,-q.y,.0005,rockLight(q,-1));
+  return focus(q,-q.y,.0005,directSun(rockLight(q,-1)));
 }
 
 // Compare the composed sheet to a plain, unfocused sand bed. A large
@@ -37,9 +37,16 @@ fn sheetProbe(row: u32, i: u32) {
     surface = vec3f(p.x,bed(p)+.001,p.y);
     ray = vec3f(.6,-.8,0.);
   }
-  let actual = shallow(surface,ray,footprint);
+  if (row==4u) {
+    // Vary the water depth over one pebble shadow, crossing bright threads.
+    let p = vec2f(.537,4.096);
+    surface = vec3f(p.x,bed(p)+.01+f32(i)*.0005,p.y);
+  }
   let slope = ripples(surface.xz+vec2f(0,frame.seed*7.31),max(.003,footprint))*.57;
   let n = normalize(vec3f(-slope.x,1.,-slope.y));
+  // Reverse Snell's law to keep the transmitted ray vertical over the pebble shadow.
+  if (row==4u) { ray = -refract(up,-n,1.333); }
+  let actual = shallow(surface,ray,footprint);
   let bent = refract(ray,n,1./1.333);
   let path = sandDistance(surface,bent);
   let q = surface+path*bent;
@@ -47,11 +54,19 @@ fn sheetProbe(row: u32, i: u32) {
   let shade = mix(light,1.,frame.day*.64);
   let sandColor = sand(q.xz,1.,vec3f(0.),footprint,shade,true);
   let diffuse = frame.day*(1.-smoothstep(0.,.023,surface.y-q.y));
-  let plain = sandColor+diffuse*vec3f(.075,.093,.16)*shade;
+  var base = sandColor;
+  if (row==4u) {
+    let dist = distance(vec3f(frame.across,frame.eye,frame.along),surface)+path;
+    base = scatter(q,bent,dist,dist/focal(),sandColor,shade).rgb;
+  }
+  let plain = base+diffuse*vec3f(.075,.093,.16)*shade;
   let expected = interfaceLight(ray,n,column(plain,path),directSun(light));
   let index = 9u+row*64u+i;
   if (row==1u) {
     samples[index] = vec4f(actual,distance(actual,expected));
+  } else if (row==4u) {
+    let unblocked = focus(q,surface.y-q.y,footprint,1.);
+    samples[index] = vec4f(distance(actual,expected),base.r/sandColor.r,unblocked,light);
   } else {
     samples[index] = vec4f(actual-expected,directSun(light));
   }
@@ -91,7 +106,7 @@ async function run(code, rock) {
   const pipeline = await device.createComputePipelineAsync({
     layout: "auto", compute: { module, entryPoint: "probe" },
   });
-  const size = (9 + 4 * 64) * 16;
+  const size = (9 + 5 * 64) * 16;
   const buffer = (size, usage) => device.createBuffer({ size, usage });
   const frame = buffer(96, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
   const rocks = buffer(32, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
@@ -103,16 +118,18 @@ async function run(code, rock) {
     entries: [frame, rocks, output].map((buffer, binding) => ({ binding, resource: { buffer } })),
   });
   const rows = [];
-  for (const [time, count] of [[12, 1], [12.2, 1], [12, 0], [12.2, 0]]) {
+  for (const [time, count] of [[12, 1], [12.2, 1], [12, 0], [12.2, 0], [1.7, 0]]) {
+    const pebble = time === 1.7;
     device.queue.writeBuffer(frame, 0, new Float32Array([
       320, 180, time, 1, 0, 0, .22, 4, -.96, 1, 0, 0,
-      6, .14, 144, 68, -.96, 1, .55, count, 0, .22, -1, 1,
+      6, .14, 144, 68, pebble ? .537 : -.96, 1, pebble ? 0 : .55, count,
+      0, pebble ? .072 : .22, pebble ? 1 : -1, 1,
     ]));
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
-    pass.dispatchWorkgroups(4);
+    pass.dispatchWorkgroups(pebble ? 5 : 4);
     pass.end();
     encoder.copyBufferToBuffer(output, 0, read, 0, size);
     device.queue.submit([encoder.finish()]);
@@ -162,7 +179,7 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
 
   const response = await result.promise;
   assert.ok(response.startsWith("["), response);
-  const [a, b, litA, litB] = JSON.parse(response);
+  const [a, b, litA, litB, pebble] = JSON.parse(response);
   const close = (v, expected, tolerance) => assert.ok(Math.abs(v - expected) < tolerance, v + " vs " + expected);
   close(a[0], .8 / 1.333, .0001);
   close(a[1], -Math.sqrt(1 - (.8 / 1.333) ** 2), .0001);
@@ -204,6 +221,11 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
     }
     assert.ok(Math.max(...strip(lit, 0, 2)) > .1, "focused light reaches the visible bed");
   }
+  assert.deepEqual(strip(pebble, 3, 4), Array(64).fill(1), "no outcrop at the pebble shadow");
+  assert.ok(Math.max(...strip(pebble, 1, 4)) <= .491, "sand in full pebble shadow");
+  assert.ok(Math.max(...strip(pebble, 2, 4)) > .25, "bright thread would cross the shadow");
+  const leak = Math.max(...strip(pebble, 0, 4));
+  assert.ok(leak < .002, "only unfocused bed light in pebble shadow, excess " + leak);
   assert.notDeepEqual(strip(litA, 0, 2), strip(litB, 0, 2), "visible threads move");
   assert.ok(Math.max(...strip(a, 0, 3).map(Math.abs)) > .1, "scatter remains visible under a thin film");
 });
