@@ -116,9 +116,10 @@ fn water(p: vec2f, ray: vec3f, footprint: f32) -> vec3f {
   let across = length(normalize(ray.xz+vec2f(.00001))-normalize(sun.xz));
   let width = .035-.17*ray.y;
   let lane = exp(-pow(across/width,2.));
+  sea *= 1.-lane*vec3f(.01,.12,.35);
   let alignment = vec2f(across,(-ray.y-sun.y)*.45) + slope*vec2f(.18,.31);
   let sparkle = exp(-dot(alignment,alignment)*1450.);
-  sea += gold*(lane*(.41+facing*.69)+sparkle*1.65);
+  sea += vec3f(1.,.58,.16)*(lane*(.48+facing*.69)+sparkle*1.65);
   return mix(sea,vec3f(.367,.336,.29)+gold*lane*.28,smoothstep(.16,1.8,footprint));
 }
 

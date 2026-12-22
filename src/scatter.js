@@ -14,13 +14,18 @@ fn shell(q: vec3f, id: f32, normal: vec3f, pixel: f32) -> vec3f {
   let stripes = noise(vec2f(a*5.,id*227.));
   let rings = noise(vec2f(r*8.,id*83.));
   let stain = smoothstep(.43,.84,.62*stripes+.45*rings);
-  let ivory = mix(vec3f(.77,.83,.89),vec3f(1.,.847,.616),id);
-  let pigment = mix(ivory,vec3f(.68,.28,.094),stain);
+  let porcelain = smoothstep(.45,.89,id);
+  let ivory = mix(vec3f(.69,.79,.91),vec3f(1.,.827,.561),stripes);
+  let pearl = mix(ivory,vec3f(.952,.979,1.),porcelain);
+  let pigment = mix(pearl,vec3f(.68,.28,.094),stain*(1.-porcelain));
   let rim = smoothstep(.85,.96,r);
-  let lit = .65+.46*max(0.,dot(normal,sun))+.12*normal.y;
-  var nacre = pigment*lit+fade*ridges+.1*rim;
-  if (id<.28) {
-    let bowl = mix(vec3f(.36,.095,.13),vec3f(.64,.31,.23),r*r);
+  let lit = .54+.53*max(0.,dot(normal,sun))+.12*normal.y;
+  let weather = detail(q.xz*41.)-.5;
+  let lines = sin(a*87.+.5*sin(a*31.));
+  var nacre = pigment*lit+fade*(ridges+.023*lines+.134*weather)+.1*rim;
+  nacre *= .7+.3*smoothstep(.03,.54,q.y);
+  if (id<.24) {
+    let bowl = mix(vec3f(.32,.081,.13),vec3f(.47,.184,.13),r*r);
     nacre = mix(bowl*(.7+.4*normal.y)+.036*sin(wave),ivory,smoothstep(.81,.94,r));
   }
   return nacre;
@@ -28,7 +33,7 @@ fn shell(q: vec3f, id: f32, normal: vec3f, pixel: f32) -> vec3f {
 
 fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32) -> vec3f {
   let p = o+ray*dist;
-  let bank = distance(p.xz,vec2f(3.,-7.))<.47;
+  let bank = distance(p.xz,vec2f(3.,-7.))<.47+.12*noise(p.xz*13.);
   let size = select(.14,.043,bank);
   let cell = floor(p.xz/size);
   var closest = dist;
@@ -42,9 +47,9 @@ fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32)
       let line = .5+.45*sin(pos.y*2.6+pos.x*1.34+noise(pos*1.6)*2.);
       if (!bank && id>(.045+.55*line)*(1.-smoothstep(4.6,5.35,pos.x))) { continue; }
       let isShell = bank || hash(c+49.)<.18;
-      let r = size*select(.047+.354*pow(hash(c+56.),2.4),.59+.32*id,bank);
+      let r = size*select(.047+.354*pow(hash(c+56.),2.4),.39+.61*id,bank);
       let radius = vec3f(r,r*select(.72,.48,isShell),r*(.69+.29*hash(c+8.)));
-      let center = vec3f(pos.x,bed(pos)-radius.y*select(.39,-.12,bank),pos.y);
+      let center = vec3f(pos.x,bed(pos)-radius.y*select(.39,-.32*id,bank),pos.y);
       let angle = id*32.;
       let a = cos(angle);
       let b = sin(angle);

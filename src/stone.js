@@ -35,13 +35,13 @@ fn rockHit(o: vec3f, ray: vec3f, limit: f32) -> vec2f {
     let disc = 1.-dot(offset,offset);
     if (disc<=0. || near< -1. || near-1.>hit.x*speed) { continue; }
     var t = max(0.,near-sqrt(disc));
-    for (var j=0; j<24; j++) {
+    for (var j=0; j<36; j++) {
       let f = stoneField(p+t*v,rock.center.z*3.);
       if (f<.001) {
         if (t/speed<hit.x) { hit = vec2f(t/speed,f32(i)); }
         break;
       }
-      t += max(.001,.6*f);
+      t += max(.001,.48*f);
       if (t>near+sqrt(disc)) { break; }
     }
   }
@@ -85,14 +85,14 @@ fn colony(p: vec2f, base: vec3f, light: f32) -> vec3f {
   }
   let a = atan2(local.y,local.x);
   let ridge = cos(13.*a+id*77.)+.6*sin(27.*a);
-  let lip = d+.022*ridge;
+  let lip = d+.014*ridge;
   let occlusion = smoothstep(.27,.58,lip);
   let radial = dot(normalize(local+.0001),vec2f(-.43,.9));
-  let chalk = vec3f(.98,.92,.75)*(.85+.18*id+.057*ridge+
+  let chalk = vec3f(.98,.92,.75)*(.79+.19*id+.078*ridge+
     radial*.27*smoothstep(.25,.36,lip)-.53*occlusion);
   let lid = vec3f(.54,.51,.43)*(.83+.24*radial+.11*ridge)*
     smoothstep(0.,.04,abs(local.y+.6*local.x));
-  let shell = mix(lid,chalk,smoothstep(.12,.19,lip));
+  let shell = mix(lid,chalk,smoothstep(.15,.22,lip));
   return mix(shell*light,base,smoothstep(.48,.59,lip));
 }
 
@@ -100,15 +100,15 @@ fn wrack(p: vec2f) -> vec3f {
   // Overlapping olive fronds with a darker fold down the midrib.
   var color = vec3f(.044,.047,.032);
   for (var i=0; i<3; i++) {
-    let q = p+f32(i)*7.37;
+    let q = p+f32(i)*7.37+.15*noise(p*2.3);
     let k = q*vec2f(1.,.29)+vec2f(noise(q*.38)*.48,noise(q*.29));
     let id = hash(floor(k));
     let leaf = (fract(k)-.5)*vec2f(2.15,1.98);
     let r = length(leaf);
     let ridge = sqrt(max(0.,1.-r*r));
     let glint = exp(-68.*pow(abs(leaf.x+.36+.15*leaf.y),2.));
-    let olive = vec3f(.17,.187,.081)*(.51+.67*id+.27*ridge);
-    let wet = olive+vec3f(.39,.52,.56)*glint*ridge*id-
+    let olive = vec3f(.155,.172,.085)*(.51+.67*id+.27*ridge);
+    let wet = olive+vec3f(.49,.59,.58)*glint*ridge*id*(.25+noise(q*12.))-
       .064*exp(-28.*abs(leaf.x));
     color = mix(color,wet,smoothstep(.0,.3,ridge));
   }
@@ -136,20 +136,23 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   let albedo = mix(vec3f(.18,.156,.147),vec3f(.62,.532,.435),dry);
   let texture = .39+.53*facet+.58*grain+.24*veins;
   let fresnel = pow(1.-saturate(dot(normal,-ray)),3.);
-  let sheen = pow(saturate(dot(reflect(ray,normal),sun)),32.);
+  let sheen = pow(saturate(dot(reflect(ray,normal),sun)),21.);
+  let rim = pow(1.-saturate(dot(normalize(q/rock.radius),-ray)),2.);
   var color = albedo*texture*(vec3f(.29,.28,.30)+normal.y*.12+sunlit*shade*gold*1.56);
-  color += (.30*fresnel*vec3f(.83,.85,.97)+gold*sheen*1.94*shade)*(1.-.52*dry);
+  color += (.30*fresnel*vec3f(.83,.85,.97)+vec3f(1.,.81,.62)*sheen*1.57*shade)*(1.-.52*dry);
+  color += vec3f(.66,.55,.47)*rim*shade*max(0.,q.y)*(.48+facet);
   if (tide>.012 && tide<.5) {
     let band = smoothstep(.012,.094,tide)*(1.-smoothstep(.39,.5,tide));
     let belt = smoothstep(.285,.30,p.y+.09*(detail(uv*14.)-.5)+.08*(p.z-rock.center.z));
-    let film = wrack(uv*vec2f(64.,56.)+p.y*18.);
-    let ao = (.39+.61*shade)*(.31+.65*sunlit+.63*frame.day);
+    let growth = vec2f(p.z,p.y)+.12*p.x;
+    let film = wrack(growth*vec2f(58.,64.)+p.y*21.)*(.72+.53*grain);
+    let ao = (.39+.61*shade)*(.31+.65*sunlit+.74*frame.day);
     var crust = vec3f(.59,.53,.41)*ao*(.54+.66*grain);
     if (pixel<.005) {
-      let plates = colony(uv*64.,color,ao);
+      let plates = colony(growth*66.,color,ao)*(.79+.4*noise(growth*994.));
       crust = mix(plates,crust,smoothstep(.002,.005,pixel));
     }
-    let coverage = smoothstep(.385,.694,detail(uv*9.)+.29*frame.day+.42*(facet-.5));
+    let coverage = smoothstep(.385,.694,detail(uv*9.)+.53*frame.day+.42*(facet-.5));
     color = mix(color,mix(crust,film,belt),band*coverage);
   }
   return color;
