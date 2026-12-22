@@ -34,6 +34,25 @@ export function grid(width, height) {
   return [Math.round(960 * scale), Math.round(450 * scale)];
 }
 
+// The long modes that carry energy across the offshore face of the swash
+// grid. Keep their phase, spectrum and seed translation common to both seas.
+const swellCount = 6;
+const waveNumber = .208, spacing = .397, phaseOffset = 1.713;
+export function incomingModes({ wind, angle }) {
+  const strength = Math.sqrt(wind / 10);
+  const energy = .09 + .91 * strength;
+  return Array.from({ length: swellCount }, (_, j) => {
+    const k = waveNumber * 2 ** (spacing * j) * (1.14 - .26 * strength);
+    const spread = Math.sin(2.31 * j + .5) * (.18 + .039 * j);
+    const bearing = Math.atan(spread) - angle;
+    return {
+      kx: k * Math.cos(bearing), kz: k * Math.sin(bearing),
+      phase: j * j * phaseOffset, omega: Math.sqrt(9.81 * k),
+      amplitude: energy * (.034 + .052 * Math.exp(-.19 * (j - 2) ** 2)) / k,
+    };
+  });
+}
+
 export const ocean = /* wgsl */ `
 struct Surface {
   @builtin(position) position: vec4f,
@@ -67,18 +86,18 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let energy = .09 + .91*intensity();
   for (var i=0; i<15; i++) {
     let j = f32(i);
-    let k = .208 * exp2(.397*j) * (1.14-.26*intensity());
+    let k = ${waveNumber} * exp2(${spacing}*j) * (1.14-.26*intensity());
     let spread = sin(2.31*j+.5)*(.18+.039*j);
     let dir = normalize(wind+spread*side);
     // Remove modes before the radial tessellation undersamples them.
     let keep = 1.-smoothstep(.72,2.7,k*radius*8.6/frame.rings);
     let a = energy*keep*(.034+.052*exp(-.19*(j-2.)*(j-2.)))/k;
-    let phase = dot(dir,p)*k - frame.time*sqrt(9.81*k) + j*j*1.713;
+    let phase = dot(dir,p)*k - frame.time*sqrt(9.81*k) + j*j*${phaseOffset};
     let c = cos(phase);
     let dh = a*(c+.22*(c*c-.5));
     h += dh;
     slope -= dir*(a*k*sin(phase)*(1.+.44*c));
-    if (i<6) { swell += dh; }
+    if (i<${swellCount}) { swell += dh; }
   }
   return vec4f(h,slope,swell);
 }
@@ -97,7 +116,14 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let near = mix(smoothstep(.12,2.4,radius),1.,smoothstep(.4,1.65,frame.eye));
   let lift = smoothstep(1.,10.,-p.x)*far*near;
   let group = noise(p*.23-windAxis()*.61*frame.time);
-  let w = waves(p,radius)*lift*(1.+.18*(group-.5));
+  var w = waves(p,radius)*lift*(1.+.18*(group-.5));
+  let world = p-vec2f(0.,frame.seed*7.31);
+  let localWeight = localWater(world);
+  if (localWeight>0.) {
+    let d = freeSurface(world);
+    let surface = vec4f(d.x*near,d.yz,d.w*.31);
+    w = mix(w,surface,localWeight);
+  }
   // On the outer sand bar the crest steepens, outruns its foot and
   // spills in sections along the wavefront.
   let bar = smoothstep(7.,13.,-p.x)*(1.-smoothstep(22.,33.,-p.x));
@@ -258,6 +284,15 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     color = mix(color+vec3f(.032,.022,.014)*gale,foam,broken*gale);
   }
   color = mix(color,foam,caps*(1.-far)*(1.-.93*gale));
+  let waterXZ = p-vec2f(0.,frame.seed*7.31);
+  let shoal = localWater(waterXZ);
+  var waterCover = 1.;
+  if (shoal>0.) {
+    let d = water(waterXZ);
+    waterCover = mix(1.,smoothstep(.0001,.003,d.x),shoal);
+    let foamCover = smoothstep(.08,.58,d.w)*smoothstep(.18,.64,lace(waterXZ,d.yz)+.21*d.w);
+    color = mix(color,vec3f(1.,.917,.81)*foamLight,foamCover*shoal);
+  }
   color = mix(color,distant(ray),mix(.46*haze,1.,far));
   let wall = v.shoal.x*(1.-gale);
   if (wall>0.) {
@@ -291,6 +326,6 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let offshore = mix(3.,9.,smoothstep(.08,.58,-ray.y));
   let wash = mix(vec2f(.2*offshore,offshore),vec2f(.2,1.8),strongWind);
   let opacity = smoothstep(wash.x,wash.y,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
-  return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity);
+  return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity*waterCover);
 }
 `;

@@ -1,9 +1,9 @@
-export function cameraControls(canvas, start) {
+export function cameraControls(canvas, start, crouching = false) {
   const held = new Set();
   const walks = new Map();
   const height = document.querySelector("#height");
-  let crouching = false;
-  const camera = { yaw: start.yaw, pitch: start.pitch, z: 0, height: start.height };
+  if (crouching) height.textContent = "Stand";
+  const camera = { yaw: start.yaw, pitch: start.pitch, z: 0, height: crouching ? .22 : start.height };
   function look(dx, dy) {
     camera.yaw += dx;
     camera.pitch = Math.max(-1.54, Math.min(1.54, camera.pitch + dy));

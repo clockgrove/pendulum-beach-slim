@@ -2,8 +2,9 @@ import { cameraControls, weatherControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { createDepthTarget, depthFormat, frameBytes, scene } from "./scene.js";
 import { rocksNear } from "./terrain.js";
-import { views } from "./views.js";
-import { cloudModes, conditions, grid } from "./sea.js";
+import { Swash, grid as swashGrid } from "./swash.js";
+import { eyeHeight, views } from "./views.js";
+import { cloudModes, conditions, grid, incomingModes } from "./sea.js";
 
 const canvas = document.querySelector("canvas");
 const message = document.querySelector("p");
@@ -73,20 +74,28 @@ async function start() {
     size: 80 * 32,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
-  let section, count = 0;
-  const rockGroup = pipeline => device.createBindGroup({
+  const bookmark = frozen ? Number(params.get("t")) : 0;
+  let swash = Swash.playback(weather, (preset.z ?? 0) + (offset - 1) * 7.31, bookmark);
+  let swashWind = weather.wind;
+  const waterBuffer = device.createBuffer({
+    size: swash.upload.byteLength,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  const waterEntry = { binding: 2, resource: { buffer: waterBuffer } };
+  let section, rocks = [];
+  const rockGroup = (pipeline, ...extra) => device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: uniform } },
-      { binding: 1, resource: { buffer: rockBuffer } },
+      { binding: 1, resource: { buffer: rockBuffer } }, ...extra,
     ],
   });
 
-  const group = rockGroup(pipeline);
+  const group = rockGroup(pipeline, waterEntry);
   const sprayGroup = rockGroup(spray);
   const seaGroup = device.createBindGroup({
     layout: ocean.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniform } }],
+    entries: [{ binding: 0, resource: { buffer: uniform } }, waterEntry],
   });
 
   function drawSea(pass, sectors, rings) {
@@ -96,13 +105,12 @@ async function start() {
   }
 
   let travel = 0;
-  function uniforms(width, height, seconds, view) {
-    const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
+  function uniforms(width, height, seconds, view, dt) {
+    const along = swash.follow((preset.z ?? 0) + view.z + (offset - 1) * 7.31, dt);
     const next = Math.round(along / 4) * 4;
     if (!benchmark && section !== next) {
       section = next;
-      const rocks = rocksNear(section);
-      count = rocks.length;
+      rocks = rocksNear(section);
       device.queue.writeBuffer(rockBuffer, 0, new Float32Array(rocks.flatMap(r =>
         [r.x, r.base + .36 * r.height, r.z, r.height, r.rx, .64 * r.height, r.rz, 0])));
     }
@@ -115,13 +123,13 @@ async function start() {
     // original one-seed phase relative to the terrain for every seed.
     return new Float32Array([width, height, seconds, offset,
       view.yaw + (preset.yaw ?? 0), view.pitch + (preset.pitch ?? -.09) + .09,
-      (preset.y ?? 1.65) * view.height / 1.65, along,
+      eyeHeight(preset, view.height, along, rocks), along,
       x, zoom, weather.sun, weather.light,
       weather.wind, weather.angle, ...grid(width, height),
-      x, 1, preset.daylight ?? 0, count,
+      x, 1, preset.daylight ?? 0, rocks.length,
       ...sun, preset.exposure ?? 1,
       weather.heightFraction, cloudModes.indexOf(weather.clouds),
-      frozen || benchmark ? seconds * weather.wind : travel, 0]);
+      frozen || benchmark ? seconds * weather.wind : travel, swash.z0]);
   }
 
   if (benchmark) {
@@ -137,7 +145,7 @@ async function start() {
     return timestamps;
   }
   const quality = new Quality(displayInterval(await unloadedFrames(13)), isSoftware(adapter));
-  const camera = cameraControls(canvas, weather);
+  const camera = cameraControls(canvas, weather, preset.crouch);
   weatherControls(weather);
   let remeasure = false, measuringCost = false, lastCost = -Infinity;
   select.disabled = quality.software;
@@ -194,9 +202,28 @@ async function start() {
     const height = Math.max(1, Math.round(canvas.clientHeight * scale));
     const dt = Math.min(ms / 1000, 0.1);
     const view = camera(dt);
-    seconds = frozen ? Number(params.get("t")) : seconds + dt;
+    seconds = frozen ? bookmark : seconds + dt;
     if (!frozen) travel += dt * weather.wind;
-    const data = uniforms(width, height, seconds, view);
+    if (weather.wind !== swashWind) {
+      swashWind = weather.wind;
+      if (frozen) {
+        // Replay the same waves as a link opened at this wind and time.
+        swash = Swash.playback(weather, swash.along, bookmark);
+        previousData = undefined;
+        window.beachReady = submitted = false;
+      } else {
+        // All active stretches share the incoming modes. Keep the water in motion.
+        swash.modes.splice(0, swash.modes.length, ...incomingModes(weather));
+      }
+    }
+    // Let the browser process input between batches for distant bookmarks.
+    if (seconds - swash.time > .25) {
+      swash.advanceTo(swash.time + .25);
+      previous = undefined;
+      requestAnimationFrame(frame);
+      return;
+    }
+    const data = uniforms(width, height, seconds, view, dt);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
       if (!depth || canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
@@ -205,6 +232,10 @@ async function start() {
         depth = createDepthTarget(device, width, height);
       }
       previousData = data;
+      swash.advanceTo(seconds);
+      swash.snapshot();
+      device.queue.writeBuffer(waterBuffer, 0, swash.upload);
+      window.beachSwash = { ...swashGrid, z0: swash.z0, time: seconds, data: swash.frame };
       device.queue.writeBuffer(uniform, 0, data);
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({
@@ -218,10 +249,10 @@ async function start() {
       pass.setBindGroup(0, group);
       pass.draw(3);
       drawSea(pass, data[14], data[15]);
-      if (weather.wind > 11 && count) {
+      if (weather.wind > 11 && rocks.length) {
         pass.setPipeline(spray);
         pass.setBindGroup(0, sprayGroup);
-        pass.draw(4, count);
+        pass.draw(4, rocks.length);
       }
       pass.end();
       const measure = quality.promotionBlocked && !measuringCost && now - lastCost >= 250;
@@ -240,7 +271,7 @@ async function start() {
     if (!submitted && (frozen || timing.textContent)) {
       submitted = true;
       device.queue.onSubmittedWorkDone().then(() => {
-        requestAnimationFrame(() => { window.beachReady = !stopped; });
+        requestAnimationFrame(() => { window.beachReady = submitted && !stopped; });
       }, fail);
     }
     requestAnimationFrame(frame);

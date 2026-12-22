@@ -1,3 +1,5 @@
+import { bedHeight } from "./terrain.js";
+
 // Position (metres), orientation (radians), focal length in frame heights,
 // direction to the sun, diffuse daylight fraction and exposure.
 export const views = {
@@ -17,6 +19,11 @@ export const views = {
     x: .38, y: 2.3, z: 20.2, yaw: Math.PI + .136, pitch: -.31, focal: 1.37,
     sun: [-.94, .32, -.16], clouds: "scattered", wind: 18,
   },
+  foam: {
+    x: 1.931, y: .86, z: -.4, yaw: -1.23, pitch: -.84, focal: 1.48, followGround: true,
+    sun: [-.45, .83, .32], daylight: 1,
+  },
+  swash: { x: 2.51, crouch: true, z: -2, yaw: -.45, pitch: -.19, followGround: true },
   caustics: {
     x: -.96, y: .22, z: .626, yaw: -.92245, pitch: -1.3755, focal: .51,
     sun: [-.2, .87, .56], daylight: .55,
@@ -42,3 +49,18 @@ export const views = {
     exposure: 1.235, daylight: .6, sun: [.55, .71, .38],
   },
 };
+
+export function eyeHeight(preset, height, along, rocks) {
+  const eye = (preset.y ?? 1.65) * height / 1.65;
+  if (!preset.followGround) return eye;
+
+  const bed = bedHeight(preset.x, along);
+  let ground = bed;
+  for (const rock of rocks) {
+    const r2 = ((preset.x - rock.x) / rock.rx) ** 2 + ((along - rock.z) / rock.rz) ** 2;
+    // The tangent 1 - r²/2 bounds sqrt(1 - r²) from above. Extend it
+    // past the rim for a continuous climb. The vertical radius is .64 of the height.
+    ground = Math.max(ground, rock.top - .32 * rock.height * r2);
+  }
+  return ground + (preset.crouch ? height : Math.max(.22, eye - bed));
+}

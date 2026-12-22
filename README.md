@@ -111,6 +111,39 @@ node scripts/gpu-capture.mjs --out .gpu-capture/water --ready "window.beachReady
 node scripts/look.mjs measure caustics .gpu-capture/water/00-1920x1080.png
 ```
 
+## Breaking waves and swash
+
+Open [the low view](index.html?study=swash) to watch a wave spread around the rocks.
+Use [the foam study](index.html?study=foam&t=0.5) to see the bubble rim in diffuse light.
+Run `node scripts/swash.mjs` with the GPU service for the nine crouched frames, the
+full-size foam comparison and the measured verdicts. The command prints its output directory.
+
+The first six long waves of the offshore spectrum drive a shallow-water grid. The sea
+boundary exchanges water in both directions. The other three boundaries are closed.
+The solver steps depth and momentum over the sand and tapered rock heights, with
+quadratic drag and an aeration field produced by steep, compressive fronts. Each
+step is at most 1/60 s. The mesh uses the resulting surface height and slope,
+including the rock relief. The window follows the walker one row at a time.
+Each 80 m simulation covers the entire 32 m window with room for waves on
+both sides. Centres are 24 m apart. Over the middle four metres between
+centres the window interpolates depth and momentum with a single weight for
+each simulation. This gives both cells at every internal face the same flux.
+The water balance counts only the sea and the two ends of the window.
+
+Live and bookmarked frames advance on the same 60 Hz clock from −7 s. A bookmark
+before −2 s gets five seconds of lead-in. Loading a later bookmark takes longer
+because it replays the whole history in batches before signalling readiness.
+Entering stretches replay from the same origin in small batches, even when
+paused. If a walk gets ahead of preparation the eye and rocks stay with the
+last complete window until the requested stretch catches up.
+
+After `window.beachReady`, read `window.beachSwash` each frame for sound or inspection.
+Cell (i, j) lies at (x0 + i × dx, z0 + j × dz) metres. At offset
+`4 * (j * width + i)` the shared Float32Array `data` holds depth in metres, uphill
+and alongshore velocities in m/s, and breaking intensity from 0 to 1. The WebGPU
+renderer uses this same data. Read it synchronously or copy it before the next frame.
+`time` is in seconds, and `width` and `rows` bound the grid.
+
 ## Weather studies
 
 On a machine with the GPU service, run `node scripts/weather.mjs` to check the controls against
