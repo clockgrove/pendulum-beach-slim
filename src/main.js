@@ -49,20 +49,22 @@ async function start() {
     depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "always" },
     fragment: { module, entryPoint: "fragment", targets: [{ format }] },
   });
-  const ocean = await device.createRenderPipelineAsync({
+  const translucent = (vertex, fragment) => device.createRenderPipelineAsync({
     layout: "auto",
-    vertex: { module, entryPoint: "seaVertex" },
+    vertex: { module, entryPoint: vertex },
     // Test against the shore but keep the waves blending from far to near.
     depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: "greater" },
     primitive: { topology: "triangle-strip" },
     fragment: {
-      module, entryPoint: "seaFragment",
+      module, entryPoint: fragment,
       targets: [{ format, blend: {
         color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
         alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
       } }],
     },
   });
+  const ocean = await translucent("seaVertex", "seaFragment");
+  const spray = await translucent("sprayVertex", "sprayFragment");
   const uniform = device.createBuffer({
     size: 112,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -72,7 +74,7 @@ async function start() {
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
   let section, count = 0;
-  const group = device.createBindGroup({
+  const rockGroup = pipeline => device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: uniform } },
@@ -80,6 +82,8 @@ async function start() {
     ],
   });
 
+  const group = rockGroup(pipeline);
+  const sprayGroup = rockGroup(spray);
   const seaGroup = device.createBindGroup({
     layout: ocean.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: uniform } }],
@@ -214,6 +218,11 @@ async function start() {
       pass.setBindGroup(0, group);
       pass.draw(3);
       drawSea(pass, data[14], data[15]);
+      if (weather.wind > 11 && count) {
+        pass.setPipeline(spray);
+        pass.setBindGroup(0, sprayGroup);
+        pass.draw(4, count);
+      }
       pass.end();
       const measure = quality.promotionBlocked && !measuringCost && now - lastCost >= 250;
       const commands = encoder.finish();

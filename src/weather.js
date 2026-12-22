@@ -69,4 +69,55 @@ fn evening(ray: vec3f, d: f32) -> vec3f {
   let glow = vec3f(.64,.235,.058)*sunward + vec3f(.36,.41,.183)*exp(-8.*d);
   return air + glow + vec3f(.23,.4,.257)*exp(-27.*d);
 }
+
+// Wind carries spray away from the seaward shoulder of each exposed rock.
+// A depth-tested vertical section follows the expanding ballistic plume.
+struct Spray {
+  @builtin(position) position: vec4f,
+  @location(0) uv: vec2f,
+  @location(1) flow: vec3f,
+  @location(2) anchor: vec3f,
+}
+
+@vertex fn sprayVertex(@builtin(vertex_index) i: u32,
+                       @builtin(instance_index) j: u32) -> Spray {
+  let rock = rocks[j];
+  let uv = vec2f(f32(i%2u)*2.-1., f32(i/2u));
+  let wind = windAxis();
+  let base = rock.center.xz-wind*rock.radius.xz*.83;
+  let anchor = vec3f(base.x,0.,base.y);
+  let impulse = smoothstep(11.,19.,frame.wind)*smoothstep(.45,2.,-base.x);
+  let age = fract((frame.time-base.x*.22+base.y*.06)*.32);
+  let lift = 4.*age*(1.-age);
+  let radius = min(1.,rock.height);
+  let size = impulse*radius*(1.-rockFade(rock.center));
+  let basis = camera();
+  let drift = wind*uv.y*(age-.3)*1.8;
+  let point = anchor + size*(basis[0]*uv.x*1.65+vec3f(drift.x,uv.y*3.4*lift,drift.y));
+  let local = (point-vec3f(frame.x,frame.eye,frame.along))*basis;
+  var v: Spray;
+  v.position = vec4f(local.xy*2.*focal()/frame.size,nearPlane,local.z);
+  v.uv = uv;
+  v.flow = vec3f(age,size,base.x+base.y);
+  v.anchor = anchor;
+  return v;
+}
+
+@fragment fn sprayFragment(v: Spray) -> @location(0) vec4f {
+  let uv = v.uv;
+  let age = v.flow.x;
+  let q = uv*vec2f(5.,3.) + vec2f(v.flow.z,-age*2.);
+  let curl = detail(q);
+  let mist = detail(q*4.+curl*3.);
+  let drops = noise(q*104.);
+  let radius = length(vec2f(uv.x*(1.9-.58*uv.y),uv.y-.33));
+  let body = .44-radius+.44*(curl-.5)+.29*(mist-.5)+.14*(drops-.5);
+  let opacity = smoothstep(-.19,.055,body)*smoothstep(0.,.13,age)*
+    (1.-smoothstep(.59,1.,age))*smoothstep(0.,.09,uv.y);
+  let sunward = dot(camera()[0],sunlight());
+  let amber = vec3f(1.,.896,.684);
+  let light = mix(vec3f(.73,.81,.95),amber,beam()*saturate(.6+sunward*uv.x));
+  let color = light*(.76+.27*mist+.22*drops)*cloudLight(v.anchor);
+  return vec4f(surfaceLight(color)*frame.exposure,opacity);
+}
 `;

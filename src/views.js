@@ -1,6 +1,22 @@
 // Position (metres), orientation (radians), focal length in frame heights,
 // direction to the sun, diffuse daylight fraction and exposure.
 export const views = {
+  dusk: {
+    x: -92, y: 2.2, z: 0, yaw: -Math.PI / 2, pitch: .032, focal: 1.12,
+    sun: [-1, .072, 0], heightFraction: .14, wind: 4,
+  },
+  clouds: {
+    x: -1240, y: 272, z: 0, yaw: -Math.PI / 2, pitch: -.43, focal: 1.19,
+    sun: [-.46, .89, -.3], clouds: "scattered",
+  },
+  overcast: {
+    x: -5, y: .48, z: -7.31, yaw: -Math.PI / 2, pitch: -.015, focal: 1.55,
+    sun: [-1, .21, .2], clouds: "overcast", wind: 9,
+  },
+  wind: {
+    x: .38, y: 2.3, z: 17.3, yaw: Math.PI + .18, pitch: -.26, focal: 1.11,
+    sun: [-.94, .32, -.16], clouds: "scattered", wind: 18,
+  },
   inland: { x: .38, y: 1.65, z: 10.2, yaw: 1.45, pitch: -.45 },
   ripples: {
     x: 5.932, y: .783, z: 3.009, yaw: .021, pitch: -.568, focal: 1.08,

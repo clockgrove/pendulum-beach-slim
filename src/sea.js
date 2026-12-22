@@ -38,6 +38,7 @@ struct Surface {
   @location(0) offset: vec3f,
   @location(1) slope: vec2f,
   @location(2) swell: f32,
+  @location(3) shoal: vec2f,
 }
 
 fn windAxis() -> vec2f {
@@ -95,8 +96,18 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let lift = smoothstep(1.,10.,-p.x)*far*near;
   let group = noise(p*.23-windAxis()*.61*frame.time);
   let w = waves(p,radius)*lift*(1.+.18*(group-.5));
+  // On the outer sand bar the crest steepens, outruns its foot and
+  // spills in sections along the wavefront.
+  let bar = smoothstep(7.,13.,-p.x)*(1.-smoothstep(22.,33.,-p.x));
+  let shoal = bar*smoothstep(5.,10.,frame.wind)*far*near;
+  let phase = p.x*.42-1.57*frame.time+.13*sin(.67*p.y)+.11*sin(p.y*1.86);
+  let crown = pow(.5+.5*cos(phase+1.54),4.);
+  let height = shoal*(1.65*crown-.14);
+  let face = smoothstep(-.1,.48,-sin(phase+1.54));
+  let front = shoal*smoothstep(.02,.64,crown);
   var v: Surface;
-  v.offset = vec3f(delta.x,w.x-frame.eye,delta.y);
+  v.shoal = vec2f(front,face);
+  v.offset = vec3f(delta.x,w.x*(1.-.82*shoal)+height-frame.eye,delta.y);
   v.slope = w.yz;
   v.swell = w.w;
   let basis = camera();
@@ -231,6 +242,15 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let caps = max(froth*white*.78,crest);
   color = mix(color,foam,caps*(1.-far));
   color = mix(color,distant(ray),mix(.46*haze,1.,far));
+  let wall = v.shoal.x;
+  if (wall>0.) {
+    let steepness = smoothstep(.05,.66,wall+.16*(curl-.5));
+    let spill = detail(vec2f(p.y*.18,p.x*.075-frame.time*.11));
+    let cascade = smoothstep(.45,.58,spill+.09*(turbulence-.5)+.09*(wall-.5));
+    let face = vec3f(.077,.203,.164)*(.64+.66*curl+.21*white);
+    let lip = mix(face,foam,cascade);
+    color = mix(color,lip,steepness*(.92+.08*v.shoal.y));
+  }
   let eye = vec3f(frame.x,frame.eye,frame.along);
   let world = eye+v.offset;
   color = surfaceLight(color)*cloudLight(world);
