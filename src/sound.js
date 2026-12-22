@@ -15,8 +15,10 @@ function add(s, power, x, y, z) {
   s.z += z * power;
 }
 
-function surfSources({ frame, surface, z0 }, along) {
+function surfSources(swash, along) {
   const breaker = source(), wash = source(), stones = source();
+  if (!swash) return { breaker, wash, stones };
+  const { frame, surface, z0 } = swash;
   for (let j = 0; j < rows; j++) {
     const z = z0 + j * dz;
     const distance = Math.abs(z - along);

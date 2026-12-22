@@ -1,3 +1,4 @@
+import { beachAudio } from "./audio.js";
 import { cameraControls, weatherControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { createDepthTarget, depthFormat, frameBytes, scene } from "./scene.js";
@@ -21,6 +22,7 @@ const frozen = params.has("t") && Number.isFinite(Number(params.get("t")));
 const seed = Number(params.get("seed") ?? 1) | 0;
 const offset = 1 + ((seed - 1) * 0.61803398875 % 1) * 32;
 
+const sound = beachAudio(document.querySelector("#sound"));
 let stopped = false;
 function fail(error) {
   stopped = true;
@@ -268,6 +270,7 @@ async function start() {
         }, fail);
       }
     }
+    sound(frozen ? null : swash, data);
     if (!submitted && (frozen || timing.textContent)) {
       submitted = true;
       device.queue.onSubmittedWorkDone().then(() => {
