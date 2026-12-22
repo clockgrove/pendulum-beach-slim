@@ -4,8 +4,8 @@ const cameras = {
   beach: [0, -.09, 1.65, .38, .97, -.231, 0, 6],
   sea: [-1.54, -.145, 2.8, -90, 1.15, -1.77, 0, 6],
   glitter: [-1.57, -.092, 2, -90, 1.85, -1.57, 1, 5],
-  swell: [-1.57, -.12, 4.42, -90, 2.55, -1.82, 2, 10],
-  storm: [-1.57, -.025, 4.05, -90, 1.62, -2, 3, 17],
+  swell: [-1.57, -.12, 4.34, -90, 2.55, -1.82, 2, 10],
+  storm: [-1.57, -.025, 4.075, -90, 1.62, -2, 3, 17],
 };
 
 export function conditions(params) {
@@ -164,7 +164,7 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let mismatch = halfVector.xz/halfVector.y+slope;
   let variance = .0008+(.0004+.002*intensity())*smoothstep(.001,.15,footprint);
   let glint = exp(-.5*dot(mismatch,mismatch)/variance);
-  let sparkle = .029*glint/(variance+.0018);
+  let sparkle = .032*glint/(variance+.0018);
   let amber = vec3f(1.,.59,.19);
   if (frame.light!=3.) {
     color += 1.-exp(-sparkle*amber*vec3f(1.,.67,.3));
@@ -184,7 +184,9 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   // down-range projection is subpixel. Blend out before the horizon.
   let grain = gradient(p*vec2f(2.1,5.7)-frame.time*windAxis());
   let crossChop = grain*.155*intensity()*smoothstep(.025,.18,footprint);
-  let slope = v.slope+(ripples(p,footprint)+crossChop)*(1.-far);
+  let capillary = gradient(p*vec2f(7.1,13.2)-frame.time*windAxis()*2.3);
+  let fine = capillary*.105*intensity()*(1.-smoothstep(.06,.22,footprint));
+  let slope = v.slope+(ripples(p,footprint)+crossChop+fine)*(1.-far);
   var color = lighting(ray,slope,v.swell,footprint);
   let drift = windAxis()*frame.time;
   let flow = p-drift*1.7;
@@ -192,21 +194,21 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let turbulence = detail(flow*vec2f(5.9,8.3)+curl*4.);
   let white = smoothstep(.39,.7,turbulence);
   let rise = dot(v.slope,ray.xz);
-  let transmission = smoothstep(-.078,.146,rise)*smoothstep(-.21,.36,v.swell)
+  let transmission = smoothstep(-.11,.114,rise)*smoothstep(-.21,.36,v.swell)
     *smoothstep(.045,.24,-ray.y);
   if (frame.light==2.) {
     // Warm backlight penetrates the thinning lip. The thicker water
     // below absorbs the red, with the least sky on the steepest face.
     let thickness = smoothstep(.24,1.24,v.swell);
-    let body = mix(vec3f(.195,.224,.112),vec3f(.386,.431,.148),thickness);
-    color = mix(color,body*(.48+.81*curl+.14*white),transmission*.966);
+    let body = mix(vec3f(.171,.20,.077),vec3f(.386,.431,.137),thickness);
+    color = mix(color,body*(.48+.81*curl+.14*white),transmission*.978);
   }
   let foamGroup = detail(flow*.39);
   let breaking = v.swell+.32*dot(-v.slope,windAxis())+
     .54*(curl-.5)+.29*(turbulence-.5)+.76*(foamGroup-.5);
-  let crest = smoothstep(1.141,1.34,breaking+.62*smoothstep(10.,17.,frame.wind))*smoothstep(7.,14.,frame.wind);
+  let crest = smoothstep(1.157,1.37,breaking+.61*smoothstep(10.,17.,frame.wind))*smoothstep(7.,14.,frame.wind);
   let bubbles = noise(flow*32.+3.*turbulence);
-  let foam = vec3f(1.,.985,.924)*(.703+.165*white+.095*bubbles+.085*curl);
+  let foam = vec3f(1.,.985,.924)*(.65+.19*white+.14*bubbles+.132*curl);
   let froth = smoothstep(.36,1.,breaking)*smoothstep(11.,17.,frame.wind);
   color = mix(color,foam,max(froth*white*.78,crest)*(1.-far));
   color = mix(color,distant(ray),mix(.39*haze,1.,far));
