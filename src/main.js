@@ -3,6 +3,7 @@ import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { scene } from "./scene.js";
 import { rocksNear } from "./terrain.js";
 import { views } from "./views.js";
+import { conditions, grid } from "./sea.js";
 
 const canvas = document.querySelector("canvas");
 const message = document.querySelector("p");
@@ -11,6 +12,8 @@ const timing = document.querySelector("#timing");
 const params = new URLSearchParams(location.search);
 const study = params.get("study");
 const preset = Object.hasOwn(views, study) ? views[study] : {};
+const weather = conditions(params);
+const benchmark = params.has("seaCost");
 const frozen = params.has("t") && Number.isFinite(Number(params.get("t")));
 // Fold large integers into a small offset before conversion to shader floats.
 // Otherwise a large world-space translation erases sub-metre detail.
@@ -29,7 +32,10 @@ function fail(error) {
 async function start() {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw new Error("No WebGPU adapter");
-  const device = await adapter.requestDevice();
+  const timestamps = benchmark && adapter.features.has("timestamp-query");
+  const device = await adapter.requestDevice({
+    requiredFeatures: timestamps ? ["timestamp-query"] : [],
+  });
   device.lost.then(fail);
   device.onuncapturederror = e => fail(e.error);
 
@@ -42,15 +48,27 @@ async function start() {
     vertex: { module, entryPoint: "vertex" },
     fragment: { module, entryPoint: "fragment", targets: [{ format }] },
   });
+  const ocean = await device.createRenderPipelineAsync({
+    layout: "auto",
+    vertex: { module, entryPoint: "seaVertex" },
+    primitive: { topology: "triangle-strip" },
+    fragment: {
+      module, entryPoint: "seaFragment",
+      targets: [{ format, blend: {
+        color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+        alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+      } }],
+    },
+  });
   const uniform = device.createBuffer({
-    size: 64,
+    size: 96,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const rockBuffer = device.createBuffer({
     size: 80 * 32,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
-  let section, count;
+  let section, count = 0;
   const group = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
@@ -59,13 +77,57 @@ async function start() {
     ],
   });
 
+  const seaGroup = device.createBindGroup({
+    layout: ocean.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: uniform } }],
+  });
+
+  function drawSea(pass, sectors, rings) {
+    pass.setPipeline(ocean);
+    pass.setBindGroup(0, seaGroup);
+    pass.draw(2 * (sectors + 1), rings);
+  }
+
+  function uniforms(width, height, seconds, view) {
+    const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
+    const next = Math.round(along / 4) * 4;
+    if (!benchmark && section !== next) {
+      section = next;
+      const rocks = rocksNear(section);
+      count = rocks.length;
+      device.queue.writeBuffer(rockBuffer, 0, new Float32Array(rocks.flatMap(r =>
+        [r.x, r.base + .36 * r.height, r.z, r.height, r.rx, .64 * r.height, r.rz, 0])));
+    }
+    // Offshore cameras supply their own lens and sun bearing.
+    const beach = Object.hasOwn(views, study) || weather.x >= 0;
+    const x = beach ? preset.x ?? .38 : weather.x;
+    const zoom = beach ? preset.focal ?? .97 : weather.zoom;
+    const sun = beach ? preset.sun ?? [-.228, .072, .971] : [0, 0, 0];
+    // The seed translation is already included in along. Keep the ocean's
+    // original one-seed phase relative to the terrain for every seed.
+    return new Float32Array([width, height, seconds, offset,
+      view.yaw + (preset.yaw ?? 0), view.pitch + (preset.pitch ?? -.09) + .09,
+      (preset.y ?? 1.65) * view.height / 1.65, along,
+      x, zoom, weather.sun, weather.light,
+      weather.wind, weather.angle, ...grid(width, height),
+      x, 1, preset.daylight ?? 0, count,
+      ...sun, preset.exposure ?? 1]);
+  }
+
+  if (benchmark) {
+    const { measureSea } = await import("./benchmark.js");
+    await measureSea(device, format, uniform, (w, h) => uniforms(w, h, 12, { ...weather, z: 0 }), drawSea);
+    window.beachReady = !stopped;
+    return;
+  }
+
   async function unloadedFrames(count) {
     const timestamps = [];
     while (timestamps.length < count) timestamps.push(await new Promise(requestAnimationFrame));
     return timestamps;
   }
   const quality = new Quality(displayInterval(await unloadedFrames(13)), isSoftware(adapter));
-  const camera = cameraControls(canvas);
+  const camera = cameraControls(canvas, weather);
   let remeasure = false, measuringCost = false, lastCost = -Infinity;
   select.disabled = quality.software;
   select.onchange = () => {
@@ -122,20 +184,7 @@ async function start() {
     const dt = Math.min(ms / 1000, 0.1);
     const view = camera(dt);
     seconds = frozen ? Number(params.get("t")) : seconds + dt;
-    const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
-    const next = Math.round(along / 4) * 4;
-    if (section !== next) {
-      section = next;
-      const rocks = rocksNear(section);
-      count = rocks.length;
-      device.queue.writeBuffer(rockBuffer, 0, new Float32Array(rocks.flatMap(r =>
-        [r.x, r.base + .36 * r.height, r.z, r.height, r.rx, .64 * r.height, r.rz, 0])));
-    }
-    const data = new Float32Array([width, height, seconds, offset,
-      view.yaw + (preset.yaw ?? 0), view.pitch + (preset.pitch ?? -.09) + .09,
-      (preset.y ?? 1.65) * view.height / 1.65, along,
-      preset.x ?? .38, preset.focal ?? .97, preset.daylight ?? 0, count,
-      ...(preset.sun ?? [-.228, .072, .971]), preset.exposure ?? 1]);
+    const data = uniforms(width, height, seconds, view);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
@@ -151,6 +200,7 @@ async function start() {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, group);
       pass.draw(3);
+      drawSea(pass, data[14], data[15]);
       pass.end();
       const measure = quality.promotionBlocked && !measuringCost && now - lastCost >= 250;
       const commands = encoder.finish();
