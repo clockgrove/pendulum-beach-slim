@@ -1,7 +1,6 @@
 import { cameraControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { scene } from "./scene.js";
-
 import { rocksNear } from "./terrain.js";
 import { views } from "./views.js";
 
@@ -54,9 +53,10 @@ async function start() {
   let section, count;
   const group = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniform } },
-      { binding: 1, resource: { buffer: rockBuffer } }],
-
+    entries: [
+      { binding: 0, resource: { buffer: uniform } },
+      { binding: 1, resource: { buffer: rockBuffer } },
+    ],
   });
 
   async function unloadedFrames(count) {
@@ -73,7 +73,7 @@ async function start() {
     remeasure = quality.automatic;
     canvas.focus({ preventScroll: true });
   };
-  document.querySelector("footer").hidden = Boolean(study && preset.x) || params.has("clean");
+  document.querySelector("footer").hidden = Object.hasOwn(views, study) || params.has("clean");
   message.hidden = true;
 
   let previous, frames = 0, elapsed = 0, seconds = 0;

@@ -140,7 +140,8 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   let rim = 1.-smoothstep(.24,.52,dot(normalize(q/rock.radius),-ray));
   var color = albedo*texture*(vec3f(.29,.28,.30)+normal.y*.12+sunlit*shade*gold*1.56);
   color += (.30*fresnel*vec3f(.83,.85,.97)+vec3f(1.,.81,.62)*sheen*1.57*shade)*(1.-.52*dry);
-  color += vec3f(.29,.252,.229)*rim*shade*max(0.,q.y)*(.48+facet);
+  color += vec3f(.349,.32,.302)*rim*shade*max(0.,q.y)*(.76+.5*facet);
+  color /= 1.+.44*max(color-.43,vec3f(0.));
   if (tide>.012 && tide<.5) {
     let band = smoothstep(.012,.094,tide)*(1.-smoothstep(.39,.5,tide));
     let belt = smoothstep(.285,.30,p.y+.09*(detail(uv*14.)-.5)+.08*(p.z-rock.center.z));
