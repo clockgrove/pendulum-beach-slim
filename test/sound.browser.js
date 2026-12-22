@@ -36,11 +36,11 @@ test("the first tap or click starts spatial beach sound and mute sticks", { time
       }
       return connect.call(this, target, ...args);
     };
-    window.playing = () => outputs.some(meter => {
+    window.audible = () => outputs.filter(meter => {
       const samples = new Float32Array(meter.fftSize);
       meter.getFloatTimeDomainData(samples);
       return meter.context.state === "running" && samples.some(s => Math.abs(s) > .001);
-    });
+    }).length;
   });
 
   const canvas = page.locator("canvas");
@@ -52,14 +52,24 @@ test("the first tap or click starts spatial beach sound and mute sticks", { time
     await page.keyboard.press("c");
     assert.equal(await page.evaluate(() => outputs.length), 0);
     await canvas[gesture]({ position: { x: 225, y: 100 } });
-    await page.waitForFunction(() => playing());
+    await page.waitForFunction(() => audible() > 0);
     if (hidden) {
+      // Bookmarks keep the wind but have no new water impacts.
+      assert.equal(await page.evaluate(() => audible()), 1);
       await canvas.click();
       await page.waitForFunction(() => outputs[0].context.state === "suspended");
       await canvas.tap();
-      await page.waitForFunction(() => playing());
+      await page.waitForFunction(() => audible() > 0);
+      // Isolate the air by changing the weather on the paused scene.
+      await page.locator("#wind").evaluate(input => {
+        input.value = "0";
+        input.dispatchEvent(new Event("input"));
+      });
+      await page.waitForFunction(() => window.beachReady && audible() === 0);
       continue;
     }
+    // The retreat joins wind, breaking water and wash as the sheet drains.
+    await page.waitForFunction(() => audible() === 4);
     assert.equal(await button.innerText(), "Mute");
     await button.click();
     await page.waitForFunction(() => outputs[0].context.state === "suspended");
@@ -67,7 +77,7 @@ test("the first tap or click starts spatial beach sound and mute sticks", { time
     assert.equal(await page.evaluate(() => outputs[0].context.state), "suspended");
     assert.equal(await button.innerText(), "Unmute");
     await page.keyboard.press("m");
-    await page.waitForFunction(() => playing());
+    await page.waitForFunction(() => audible() > 0);
     assert.equal(await page.evaluate(() => new Set(outputs.map(m => m.context)).size), 1);
   }
   assert.deepEqual(errors, []);
