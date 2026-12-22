@@ -1,9 +1,9 @@
 import { cameraControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { createDepthTarget, depthFormat, scene } from "./scene.js";
-import { bedHeight, rocksNear } from "./terrain.js";
+import { rocksNear } from "./terrain.js";
 import { Swash, grid as swashGrid } from "./swash.js";
-import { views } from "./views.js";
+import { eyeHeight, views } from "./views.js";
 import { conditions, grid } from "./sea.js";
 
 const canvas = document.querySelector("canvas");
@@ -79,7 +79,7 @@ async function start() {
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
   const waterEntry = { binding: 2, resource: { buffer: waterBuffer } };
-  let section, count = 0;
+  let section, rocks = [];
   const group = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
@@ -104,8 +104,7 @@ async function start() {
     const next = Math.round(along / 4) * 4;
     if (!benchmark && section !== next) {
       section = next;
-      const rocks = rocksNear(section);
-      count = rocks.length;
+      rocks = rocksNear(section);
       device.queue.writeBuffer(rockBuffer, 0, new Float32Array(rocks.flatMap(r =>
         [r.x, r.base + .36 * r.height, r.z, r.height, r.rx, .64 * r.height, r.rz, 0])));
     }
@@ -118,10 +117,10 @@ async function start() {
     // original one-seed phase relative to the terrain for every seed.
     return new Float32Array([width, height, seconds, offset,
       view.yaw + (preset.yaw ?? 0), view.pitch + (preset.pitch ?? -.09) + .09,
-      preset.crouch ? bedHeight(x, along) + view.height : (preset.y ?? 1.65) * view.height / 1.65, along,
+      eyeHeight(preset, view.height, along, rocks), along,
       x, zoom, weather.sun, weather.light,
       weather.wind, weather.angle, ...grid(width, height),
-      x, 1, preset.daylight ?? 0, count,
+      x, 1, preset.daylight ?? 0, rocks.length,
       ...sun, preset.exposure ?? 1, swash.z0, 0, 0, 0]);
   }
 

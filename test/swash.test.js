@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { conditions } from "../src/sea.js";
-import { bedHeight } from "../src/terrain.js";
+import { bedHeight, rocksNear } from "../src/terrain.js";
+import { eyeHeight, views } from "../src/views.js";
 import { Swash, grid } from "../src/swash.js";
 
 const { dx, dz, x0, width, rows } = grid;
@@ -149,6 +150,32 @@ test("live and paused walks expose identical water after 180 steps", () => {
   assert.equal(edge(live), edge(paused));
   const expected = paused.snapshot();
   assert.ok(live.snapshot().every((value, i) => value === expected[i]));
+});
+
+test("swash and foam walks keep the eye above rendered rocks", () => {
+  const { swash, foam } = views;
+  assert.equal(eyeHeight(swash, .22, swash.z, rocksNear(0)), bedHeight(swash.x, swash.z) + .22);
+  assert.equal(eyeHeight(foam, 1.65, foam.z, rocksNear(0)), foam.y);
+
+  // Thirteen forward clicks in the crouched view reach the outcrop at z=4.54.
+  const along = swash.z + 6.5;
+  const rocks = rocksNear(4);
+  const outcrop = rocks.find(r => r.x === swash.x && r.z === 4.54);
+  assert.ok(eyeHeight(swash, .22, along, rocks) > outcrop.top);
+
+  for (const preset of [swash, foam]) {
+    for (let i = -400; i <= 400; i++) {
+      const z = i / 20;
+      const nearby = rocksNear(Math.round(z / 4) * 4);
+      const eye = eyeHeight(preset, .22, z, nearby);
+      for (const r of nearby) {
+        const r2 = ((preset.x - r.x) / r.rx) ** 2 + ((z - r.z) / r.rz) ** 2;
+        if (r2 >= 1) continue;
+        const top = r.base + r.height * (.36 + .64 * Math.sqrt(1 - r2));
+        assert.ok(eye >= top + .22 - 1e-12, `eye intersects rock at ${preset.x}, ${z}`);
+      }
+    }
+  }
 });
 
 test("rapid forward steps keep the displayed eye with the prepared water", () => {
