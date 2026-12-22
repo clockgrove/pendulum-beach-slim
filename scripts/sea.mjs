@@ -66,7 +66,7 @@ function difference(other, first, rows) {
 
 // Start at the first complete row below the sea camera's horizon.
 const horizon = Math.ceil(1080 * (.5 + 1.15 * Math.tan(-.145)));
-const edge = difference(next, horizon, 8);
+const edge = difference(next, horizon, 12);
 console.log("Horizon", horizon, edge);
 assert.ok(edge.peak <= 1, "horizon changed by more than one code level");
 for (const name of ["next", "calm", "rough", "across"]) {
