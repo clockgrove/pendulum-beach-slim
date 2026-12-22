@@ -4,8 +4,8 @@ const cameras = {
   beach: [0, -.09, 1.65, .38, .97, -.231, 0, 6],
   sea: [-1.54, -.145, 2.8, -90, 1.15, -1.77, 0, 6],
   glitter: [-1.57, -.092, 2, -90, 1.85, -1.57, 1, 5],
-  swell: [-1.57, -.12, 5, -90, 2.55, -1.82, 2, 10],
-  storm: [-1.57, -.025, 6, -90, 1.62, -2, 3, 17],
+  swell: [-1.57, -.12, 4.42, -90, 2.55, -1.82, 2, 10],
+  storm: [-1.57, -.025, 4.35, -90, 1.62, -2, 3, 17],
 };
 
 export function conditions(params) {
@@ -61,7 +61,7 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   for (var i=0; i<15; i++) {
     let j = f32(i);
     let k = .208 * exp2(.397*j) * (1.14-.26*intensity());
-    let spread = sin(2.31*j+.5)*(.14+.034*j);
+    let spread = sin(2.31*j+.5)*(.18+.039*j);
     let dir = normalize(wind+spread*side);
     // Remove modes before the radial tessellation undersamples them.
     let keep = 1.-smoothstep(.72,2.7,k*radius*8.6/frame.rings);
@@ -83,7 +83,7 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let radius = select(.12*exp(8.6*(1.-n/frame.rings)), 50000., n==0.);
   let delta = radius*vec2f(sin(bearing),cos(bearing));
   let p = origin()+delta;
-  let far = 1.-smoothstep(40.,120.,radius/frame.eye);
+  let far = 1.-smoothstep(62.,148.,radius/frame.eye);
   let lift = smoothstep(1.,10.,-p.x)*far;
   let w = waves(p,radius)*lift;
   var v: Surface;
@@ -115,16 +115,17 @@ fn ripples(p: vec2f, footprint: f32) -> vec2f {
   let basis = mat2x2f(u,vec2f(-u.y,u.x));
   let q = p*basis;
   var slope = vec2f(0.);
-  var freq = 1.35;
+  var freq = 2.73;
   let drift = frame.time*vec2f(.86,.13);
-  let bend = noise(q*.93-drift);
+  let bend = noise(q*1.7-drift*.84);
+  let modulation = .5+noise(q*vec2f(.51,.72)-drift*.63);
   for (var i=0; i<6; i++) {
-    let weight = 1.-smoothstep(.21,1.,footprint*freq);
-    let st = q*freq*vec2f(1.,.61)+2.2*bend-drift*sqrt(freq);
+    let weight = 1.-smoothstep(.33,1.45,footprint*freq);
+    let st = (q+vec2f(.24,-.27)*q.yx)*freq*vec2f(1.,.56)+2.8*bend-drift*sqrt(freq);
     slope += weight*gradient(st+f32(i)*27.);
     freq *= 2.17;
   }
-  return basis*(slope*vec2f(.092,.056))*(.11+.89*intensity());
+  return basis*(slope*vec2f(.142,.097))*modulation*(.09+.91*intensity());
 }
 
 fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
@@ -134,34 +135,35 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let reflected = reflect(ray,n);
   let fresnel = .035+.965*pow(1.-facing,5.);
   let backlit = pow(max(0.,dot(normalize(ray.xz),normalize(light.xz))),4.);
-  let steep = smoothstep(.06,.39,facing+ray.y);
-  let through = steep*backlit*smoothstep(-.22,.63,swell);
-  var deep = vec3f(.018,.124,.178)+vec3f(.05,.38,.17)*through;
-  var ambient = mix(vec3f(.13,.23,.33),vec3f(.64,.68,.71),
-    smoothstep(.01,.34,reflected.y));
-  ambient += vec3f(.24,.088,.01)*backlit;
+  let steep = smoothstep(.05,.48,facing+ray.y);
+  let through = steep*backlit*smoothstep(-.33,1.1,swell);
+  let sky = smoothstep(-.04,.13,reflected.y);
+  let bright = pow(max(0.,1.-abs(reflected.y-.14)),5.);
+  var deep = vec3f(.006,.083,.115)+vec3f(.047,.42,.2)*through;
+  var ambient = mix(vec3f(.061,.126,.178),vec3f(.59,.72,.84),sky);
+  ambient += vec3f(.61,.28,.073)*backlit*bright;
   if (frame.light==1.) {
-    deep = vec3f(.071,.06,.069)+vec3f(.24,.32,.052)*through;
-    ambient = mix(vec3f(.11,.085,.09),vec3f(.4,.32,.26),
-      smoothstep(.015,.42,reflected.y));
+    deep = vec3f(.071,.06,.069)+vec3f(.18,.21,.046)*through;
+    ambient = mix(vec3f(.038,.03,.046),vec3f(.36,.292,.262),sky);
+    ambient += vec3f(.38,.16,.045)*bright*backlit;
   }
   if (frame.light==2.) {
-    deep = vec3f(.135,.161,.08)+vec3f(.46,.5,.15)*through;
-    ambient = mix(vec3f(.61,.61,.56),vec3f(1.,.95,.79),
-      smoothstep(.01,.28,reflected.y));
+    deep = vec3f(.083,.11,.047)+vec3f(.36,.38,.14)*through;
+    ambient = mix(vec3f(.18,.197,.18),vec3f(1.29,1.25,1.16),sky);
+    ambient += .28*bright*backlit;
   }
   if (frame.light==3.) {
-    deep = vec3f(.29,.39,.37);
-    ambient = vec3f(.53,.59,.6)+.15*reflected.y;
+    deep = vec3f(.175,.295,.256);
+    ambient = mix(vec3f(.26,.334,.34),vec3f(.715,.73,.74),sky);
   }
   var color = mix(deep,ambient,sqrt(fresnel));
   // Unresolved facet slopes broaden the half-vector lobe. The angular
   // spread of a reflected sun increases with elevation of the viewer.
   let halfVector = normalize(light-ray);
   let mismatch = halfVector.xz/halfVector.y+slope;
-  let variance = .00042+(.001+.01*intensity())*smoothstep(.006,.42,footprint);
+  let variance = .00052+(.001+.009*intensity())*smoothstep(.001,.19,footprint);
   let glint = exp(-.5*dot(mismatch,mismatch)/variance);
-  let sparkle = .023*glint/(variance+.0018);
+  let sparkle = .039*glint/(variance+.0018);
   let amber = vec3f(1.,.59,.19);
   if (frame.light!=3.) {
     color += 1.-exp(-sparkle*amber*vec3f(1.,.67,.3));
@@ -174,15 +176,20 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let p = origin()+v.offset.xz;
   if (p.x>-.2) { discard; }
   let distance = length(v.offset);
-  let footprint = distance/focal()/max(.035,abs(ray.y));
-  let far = smoothstep(40.,120.,distance/frame.eye);
+  let footprint = distance/focal()/sqrt(max(.015,abs(ray.y)));
+  let far = smoothstep(62.,148.,distance/frame.eye);
   let slope = v.slope+ripples(p,footprint)*(1.-far);
   var color = lighting(ray,slope,v.swell,footprint);
-  let turbulence = detail(p*vec2f(2.9,4.3)-vec2f(frame.time*.64,0.));
-  let breaking = v.swell+.48*dot(-v.slope,windAxis())+.36*(turbulence-.5);
-  let crest = smoothstep(.88,1.05,breaking)*smoothstep(4.,12.,frame.wind);
-  let foam = vec3f(1.,.96,.86)*(.63+.59*turbulence);
-  color = mix(color,foam,crest*(1.-far));
+  let drift = windAxis()*frame.time;
+  let flow = p-drift*1.7;
+  let curl = detail(flow*1.9);
+  let turbulence = detail(flow*vec2f(5.9,8.3)+curl*4.);
+  let white = smoothstep(.39,.7,turbulence);
+  let breaking = v.swell+.48*dot(-v.slope,windAxis())+.93*(curl-.5)+.48*(turbulence-.5);
+  let crest = smoothstep(1.,1.2,breaking)*smoothstep(4.,12.,frame.wind);
+  let foam = vec3f(1.,.96,.86)*(.59+.4*white);
+  let froth = smoothstep(.36,1.,breaking)*smoothstep(7.,17.,frame.wind);
+  color = mix(color,foam,max(froth*white*.78,crest)*(1.-far));
   color = mix(color,distant(ray),far);
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,1./focal());
