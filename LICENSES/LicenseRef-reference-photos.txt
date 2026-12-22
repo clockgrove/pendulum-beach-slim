@@ -1,1 +1,8 @@
-Each photograph in reference/ is under the licence its row in reference/SOURCES.md names (CC0 1.0, CC BY 2.0, CC BY-SA 3.0 or CC BY-SA 4.0), credited there to its author and source.
+Each photograph in reference/ is under the licence its row in reference/SOURCES.md names, credited there to its author and source. The comparison docs/foam-pair.png reproduces reference/swash-foam.jpg twice under CC0 1.0.
+
+CC0 1.0       https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 2.0     https://creativecommons.org/licenses/by/2.0/
+CC BY 3.0     https://creativecommons.org/licenses/by/3.0/
+CC BY-SA 2.0  https://creativecommons.org/licenses/by-sa/2.0/
+CC BY-SA 3.0  https://creativecommons.org/licenses/by-sa/3.0/
+CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/

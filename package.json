@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "test:full": "node --test test/*.browser.js"
+    "test": "node --test test/*.test.js test/*.test.mjs",
+    "test:full": "node --test test/*.browser.js",
+    "look": "node scripts/look.mjs"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
   }
 }

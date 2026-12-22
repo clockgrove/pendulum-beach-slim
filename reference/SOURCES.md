@@ -1,6 +1,6 @@
 # Beach look references
 
-Six photographs of real sandy beaches, the bar for the scene's look. Each file was re-encoded to JPEG at 1280 px on the long side, quality 82, with all metadata removed. The licence of each source applies to its file; credit as shown.
+The first six photographs are JPEGs at 1280 px on the long side, quality 82. The additional studies use JPEG quality 90, scaled down to at most 1280 px on the long side. All omit metadata and keep the licence of the named source.
 
 | File | Role | Title (Commons) | Author | Licence | Source |
 |---|---|---|---|---|---|
@@ -10,8 +10,19 @@ Six photographs of real sandy beaches, the bar for the scene's look. Each file w
 | `dry-sand-ripples.jpg` | Dry wind ripples lit by a low sun | Carpinteria State Beach (15806142661) | Tony Webster | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Carpinteria_State_Beach_(15806142661).jpg |
 | `open-sea-glitter.jpg` | Open sea toward a low sun, glitter path | Norderney, Strand, Sonnenuntergang -- 2025 -- 9089 | Dietmar Rabich | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Norderney,_Strand,_Sonnenuntergang_--_2025_--_9089.jpg |
 | `sky-golden-hour.jpg` | Sky gradient over the sea at sunset | Sunset in Jazan | MrJoker07 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Sunset_in_Jazan.jpg |
+| `shore.jpg` | Eye-height view along the swash at El Matador, Malibu | El Matador State Beach, Malibu (Unsplash).jpg | Joseph Yates | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.en) | https://commons.wikimedia.org/wiki/File:El_Matador_State_Beach,_Malibu_(Unsplash).jpg |
+| `caustics.jpg` | Clear shallows over sand, crossing light threads and the wash edge | Caustics Shallow Water Pic1.png | Peacelovedeathmetal2 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Caustics_Shallow_Water_Pic1.png |
+| `rocks.jpg` | Low sun grazing wet rocks at El Pescador, Malibu | El Pescador State Beach Malibu California Seascape Photography (145942415).jpeg | Giuseppe Milo | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | https://commons.wikimedia.org/wiki/File:El_Pescador_State_Beach_Malibu_California_Seascape_Photography_(145942415).jpeg |
+| `swell.jpg` | Transmitted sunset light in a green wave off Maui | Wailea, Maui - green wave cresting, backlit by sunset - panoramio.jpg | nick hoke | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | https://commons.wikimedia.org/wiki/File:Wailea,_Maui_-_green_wave_cresting,_backlit_by_sunset_-_panoramio.jpg |
+| `clouds.jpg` | Scattered clouds and their shadows off Mablethorpe, aerial view | Cloud shadows on the sea off Mablethorpe North End, aerial 2021 - geograph.org.uk - 6818147.jpg | Chris | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | https://commons.wikimedia.org/wiki/File:Cloud_shadows_on_the_sea_off_Mablethorpe_North_End,_aerial_2021_-_geograph.org.uk_-_6818147.jpg |
+| `overcast.jpg` | Overcast sky and breaking surf at Newport Beach | Wavy sea and overcast sky (Unsplash).jpg | Jeremy Bishop | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.en) | https://commons.wikimedia.org/wiki/File:Wavy_sea_and_overcast_sky_(Unsplash).jpg |
+| `wind.jpg` | Wind chop, spray and wash pouring over ledges at Moutmarka | MOUTMARKA Færder nasjonalpark Tønsbergfjorden 2023-10-11 (Tjøme Oslofjorden… | Wolfmann | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:MOUTMARKA_F%C3%A6rder_nasjonalpark_T%C3%B8nsbergfjorden_2023-10-11_(Tj%C3%B8me_Oslofjorden_Norway)_Svaberg_Fj%C3%A6re_Hav_Vind_B%C3%B8lger_Sj%C3%B8spr%C3%B8yt_Mot_s%C3%B8r_Kveldssol_Sk%C3%A5etangen_Oskj%C3%A6r_(Rocky_coastline_Archipelago_Wind_Waves_Turbulent_Sea_spray_spla.jpg |
+| `strand.jpg` | Close study of shell lips and growth rings | Shell beach. - Flickr - Bernard Spragg.jpg | Bernard Spragg. NZ | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.en) | https://commons.wikimedia.org/wiki/File:Shell_beach._-_Flickr_-_Bernard_Spragg.jpg |
+| `pebbles.jpg` | Partly buried stones on sand at Sandhead | Pebbles on sand.JPG | Barelyhere | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.en) | https://commons.wikimedia.org/wiki/File:Pebbles_on_sand.JPG |
+| `intertidal.jpg` | Barnacles and spiral wrack in the Bay of Fundy | Barnacles seaweed fucus spiralis NS.jpg | Paul Harrison | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Barnacles_seaweed_fucus_spiralis_NS.jpg |
+| `storm.jpg` | Storm swell and breaking white water under a squall | Approaching storm from the South East.jpg | Marika Caruana | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Approaching_storm_from_the_South_East.jpg |
 
-Places: Rhossili Bay, Gower, Wales (Atlantic / Bristol Channel); Alabama Gulf coast; a Mediterranean beach in Israel; Carpinteria, California (Pacific); Norderney, Germany (North Sea); Jazan, Saudi Arabia (Red Sea).
+Places in the first six: Rhossili Bay, Gower, Wales (Atlantic / Bristol Channel); Alabama Gulf coast; a Mediterranean beach in Israel; Carpinteria, California (Pacific); Norderney, Germany (North Sea); Jazan, Saudi Arabia (Red Sea).
 
 ## What each one shows
 
