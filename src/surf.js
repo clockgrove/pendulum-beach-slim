@@ -14,7 +14,7 @@ fn water(p: vec2f) -> vec4f {
 }
 
 fn localWater(p: vec2f) -> f32 {
-  return smoothstep(-9.45,-6.,p.x)*(1.-smoothstep(11.,15.,abs(p.y-frame.along)));
+  return smoothstep(${grid.x0},-6.,p.x)*(1.-smoothstep(11.,15.,abs(p.y-frame.along)));
 }
 
 // Two overlapping cycles of advection keep local shear from stretching
@@ -42,7 +42,7 @@ fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
   let wet = smoothstep(-aa,aa,d);
   let aeration = sample.w;
   let rush = smoothstep(-.24,.35,flow.x);
-  let rim = (1.-smoothstep(.001,.00182+aa,abs(d-.0014))) * smoothstep(.0001,.002,sample.x);
+  let rim = (1.-smoothstep(.00082,.0016+aa,abs(d-.0013))) * smoothstep(.0001,.002,sample.x);
   let cells = lace(p,flow);
   let thin = 1.-smoothstep(.018,.038,d);
   let density = .113*thin + .34*(swirl-.5) + .11*(chop-.5);

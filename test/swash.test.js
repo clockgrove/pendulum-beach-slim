@@ -35,8 +35,11 @@ test("the interleaved renderer and audio frame follows breaking water in world m
   const { h, u, v, breaking } = s.state;
   assert.ok(h[i] > .05 && u[i] > .3 && v[i] < 0 && breaking[i] > .1);
   assert.deepEqual(data.slice(i * 4, i * 4 + 4), Float32Array.of(h[i], u[i], v[i], breaking[i]));
+  const old = data.slice(i * 4, i * 4 + 4);
   s.follow(3);
-  assert.equal(s.snapshot()[cell(s, -1.05, 2.6) * 4], Math.fround(h[cell(s, -1.05, 2.6)]));
+  const moved = cell(s, -1.05, 2.6) * 4;
+  assert.notEqual(moved, i * 4);
+  assert.deepEqual(s.snapshot().slice(moved, moved + 4), old);
 });
 
 test("the bore splits, stalls uphill, then drains down sand and over a stone lip", () => {
@@ -82,7 +85,7 @@ test("water balance and stable run-up to backwash across the weather range", () 
       foam = Math.max(foam, breaking[shore]);
       if (u[shore] > .04) positive = true;
       if (positive && u[shore] < -.04) reversal = true;
-      for (let i = shore; i < shore + width - 63; i++) {
+      for (let i = shore; i < shore + width - shore % width; i++) {
         if (h[i] >= .004) reach = Math.max(reach, (i - shore) * dx);
       }
     }

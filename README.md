@@ -86,3 +86,25 @@ The standing view across the beach is `inland`. The other presets are `rocks`, `
 lens and lighting in the same scene. Run `node scripts/beach-studies.mjs` with the GPU service to
 capture the opening view and all five studies into `.gpu-capture/beach/` and check every target.
 Supply space-separated study names to inspect a subset.
+
+## Breaking waves and swash
+
+Open [the low view](index.html?study=swash) to watch a wave spread around the rocks.
+Use [the foam study](index.html?study=foam&t=0.5) to see the bubble rim in diffuse light.
+Run `node scripts/swash.mjs` with the GPU service for the nine crouched frames, the
+full-size foam comparison and the measured verdicts. The command prints its output directory.
+
+The first six long waves of the offshore spectrum drive a shallow-water grid. The sea
+boundary exchanges water in both directions. The other three boundaries are closed.
+The solver steps depth and momentum over the sand and tapered rock heights, with
+quadratic drag and an aeration field produced by steep, compressive fronts. Each
+step is at most 1/60 s. The window follows the walker one row at a time. Paused
+views replay from −7 s for bookmarks from −2 to 15 s and use a bounded 5–22 s
+pre-roll elsewhere, so distant bookmarks can differ from uninterrupted live play.
+
+After `window.beachReady`, read `window.beachSwash` each frame for sound or inspection.
+Cell (i, j) lies at (x0 + i × dx, z0 + j × dz) metres. At offset
+`4 * (j * width + i)` the shared Float32Array `data` holds depth in metres, uphill
+and alongshore velocities in m/s, and breaking intensity from 0 to 1. The WebGPU
+renderer uses this same data. Read it synchronously or copy it before the next frame.
+`time` is in seconds, and `width` and `rows` bound the grid.
