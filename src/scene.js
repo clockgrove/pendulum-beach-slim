@@ -102,11 +102,11 @@ fn sky(ray: vec3f, pixel: f32) -> vec3f {
   color = mix(color,vec3f(1.,.91,.82),veil*.22);
   // Warm low cloud seen through coastal haze, shared by direct and reflected rays.
   if (frame.haze>0.) {
-    let layer = ray.xz / max(.035,y) + vec2f(.2,-.51);
+    let layer = ray.xz / max(.035,y) + vec2f(.2,-.74);
     let wisps = detail(layer*vec2f(3.5,5.4)+frame.skySeed);
     let bank = detail(layer*vec2f(.76,1.22)+.36*wisps+frame.skySeed);
-    let cover = smoothstep(.58,.675,.71*bank+.29*wisps)*smoothstep(.105,.245,y);
-    let air = mix(vec3f(.96,.915,.826),vec3f(.436,.59,.706),smoothstep(.01,.34,y));
+    let cover = smoothstep(.578,.652,.71*bank+.29*wisps)*smoothstep(.105,.245,y);
+    let air = mix(vec3f(.96,.915,.826),vec3f(.395,.55,.69),smoothstep(.01,.34,y));
     let lit = vec3f(1.18,1.018,.765)*(.89+.19*wisps);
     color = mix(color,mix(air+.22*halo,lit,cover),frame.haze*.87);
     color += vec3f(.42,.31,.18)*exp(-6.*d)*frame.haze;
