@@ -21,3 +21,15 @@ test("explicit conditions override study lighting and wind independently", () =>
   assert.deepEqual(day("sun=.34&clouds=scattered&wind=12.5", preset),
     { ...base, heightFraction: .34, clouds: "scattered", wind: 12.5 });
 });
+
+test("offshore cloud defaults yield to studies and explicit selections", () => {
+  for (const [view, clouds] of [["storm", "overcast"], ["glitter", "scattered"]]) {
+    const query = "view=" + view;
+    const base = day(query);
+    assert.equal(base.clouds, clouds);
+    assert.deepEqual(day(query + "&clouds=clear"), { ...base, clouds: "clear" });
+    const study = { clouds: "clear" };
+    assert.deepEqual(day(query, study), { ...base, clouds: "clear" });
+    assert.deepEqual(day(query + "&clouds=scattered", study), { ...base, clouds: "scattered" });
+  }
+});

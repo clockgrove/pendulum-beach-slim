@@ -63,7 +63,9 @@ Wind speed is in m/s (0–25). Direction is the heading the waves travel in degr
 shoreward (+x) towards negative z. Wind changes the wave spectrum, small facet slopes and
 breaking, with a little residual swell in a lull. The default is 6 m/s towards 8°.
 `view=glitter`, `view=swell` and `view=storm` set cameras, lighting and wind for the
-[photographic studies](docs/LOOK.md). Omit `t` for motion. Add `clean` to hide the controls.
+[photographic studies](docs/LOOK.md). Glitter starts with scattered clouds and storm starts
+overcast. Use the Weather panel or `clouds=clear` to open either sky.
+Omit `t` for motion. Add `clean` to hide the controls.
 
 On the GPU capture machine, run the following with a new output directory.
 

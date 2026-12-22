@@ -98,32 +98,28 @@ fn sky(o: vec3f, ray: vec3f, pixel: f32) -> vec3f {
   color = min(color,.86+.14*(1.-exp(-max(color-.86,vec3f(0.))*7.15)));
   color = mix(color,vec3f(1.,.963,.776),.56*exp(-45.*d));
 
-  // Thin wind-stretched high cloud, fading out through the marine layer.
-  let uv = ray.xz / max(.06,y);
-  let cloud = detail(uv*vec2f(.55,1.6)+frame.skySeed);
-  let veil = smoothstep(.47,.84,cloud)*smoothstep(.055,.27,y);
-  color = mix(color,vec3f(1.,.91,.82),veil*.22);
-  let disk = 1.-smoothstep(.008-pixel,.008+pixel,d);
+  if (frame.light==0.) {
+    // Thin high veil fading out through the marine layer.
+    let uv = ray.xz / max(.06,y);
+    let cloud = detail(uv*vec2f(.55,1.6)+frame.skySeed);
+    let veil = smoothstep(.47,.84,cloud)*smoothstep(.055,.27,y);
+    color = mix(color,vec3f(1.,.91,.82),veil*.22);
+  }
   if (frame.light==1.) {
-    let uvSun = vec2f(ray.z*5.,y*12.);
-    let wisps = detail(uvSun*3.5+frame.skySeed);
-    let clouds = .8*detail(uvSun+.32*wisps+frame.skySeed)+.2*wisps;
-    let cover = smoothstep(.42,.58,clouds)*smoothstep(.042,.139,d);
-    let sunset = vec3f(.87,.51,.23)+vec3f(.37,.33,.13)*exp(-4.*d);
-    color = mix(sunset,vec3f(.12,.064,.051)+.16*clouds,cover);
+    color = vec3f(.87,.51,.23)+vec3f(.37,.33,.13)*exp(-4.*d);
     color += vec3f(1.,.77,.43)*exp(-30.*d);
   }
   if (frame.light==2.) {
     color = vec3f(.94,.84,.64)+.32*exp(-2.*d)+.25*y;
   }
-  if (frame.light==3.) {
-    let billow = detail(ray.xz*1.7/(y+.12)+frame.skySeed);
-    color = vec3f(.128,.162,.212)+.14*billow+smoothstep(.07,.35,y)*.58*billow;
-  }
   color = mix(color,evening(ray,d),dusk());
-  if (frame.light!=3.) { color = mix(color,vec3f(1.,1.,.965),disk); }
-  let diffuse = mix(vec3f(.765,.778,.826),vec3f(.84,.856,.917),sqrt(y));
-  color = mix(color,diffuse*(1.-.48*dusk()),grey());
+  let disk = 1.-smoothstep(.008-pixel,.008+pixel,d);
+  color = mix(color,vec3f(1.,1.,.965),disk);
+  if (grey()>0.) {
+    let diffuse = mix(vec3f(.765,.778,.826),vec3f(.84,.856,.917),sqrt(y));
+    let squall = vec3f(.198,.232,.282)+smoothstep(.07,.35,y)*.29;
+    color = select(diffuse,squall,frame.light==3.)*(1.-.48*dusk());
+  }
   return vapour(color,o,ray);
 }
 
@@ -174,10 +170,11 @@ fn distant(ray: vec3f) -> vec3f {
     .44*noise(az*(571.-ray.y*2033.))-.5;
   let distanceTexture = band*.226*smoothstep(.0,.017,-ray.y);
   let path = exp(-.5*pow(across/width,2.))*(.76+1.48*band);
-  if (grey()>0.) { return vec3f(.455,.495,.544)+distanceTexture; }
+  if (grey()>0.) {
+    return select(vec3f(.455,.495,.544),vec3f(.26,.316,.36),frame.light==3.)+distanceTexture;
+  }
   if (frame.light==1.) { return vec3f(.16,.12,.11)+gold*path*.89+distanceTexture; }
   if (frame.light==2.) { return vec3f(.78,.728,.622)+gold*path*.21+distanceTexture; }
-  if (frame.light==3.) { return vec3f(.26,.316,.36)+distanceTexture; }
   return vec3f(.36,.41,.47)+gold*path*.81*beam()+distanceTexture;
 }
 

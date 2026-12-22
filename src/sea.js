@@ -1,19 +1,19 @@
 // Wind travels towards +x (the beach) at zero degrees. The presets only
 // change the observer, light and wind, never the surface implementation.
-// yaw, pitch, height, cross-shore position, focal scale, sun bearing, light, wind
+// yaw, pitch, height, cross-shore position, focal scale, sun bearing, light, wind, cloud cover
 const cameras = {
   beach: [0, -.09, 1.65, .38, .97, -.231, 0, 6],
   sea: [-1.54, -.145, 2.8, -90, 1.15, -1.77, 0, 6],
-  glitter: [-1.57, -.092, 2, -90, 1.85, -1.57, 1, 5],
+  glitter: [-1.57, -.092, 2, -90, 1.85, -1.57, 1, 5, "scattered"],
   swell: [-1.57, -.12, 4.34, -90, 2.55, -1.82, 2, 10],
-  storm: [-1.57, -.025, 4.075, -90, 1.62, -2, 3, 17],
+  storm: [-1.57, -.025, 4.075, -90, 1.62, -2, 3, 17, "overcast"],
 };
 
 export const cloudModes = ["clear", "scattered", "overcast"];
 
 export function conditions(params, preset = {}) {
   const name = params.get("view");
-  const [yaw, pitch, height, x, zoom, sun, light, speed] =
+  const [yaw, pitch, height, x, zoom, sun, light, speed, sky = "clear"] =
     Object.hasOwn(cameras, name) ? cameras[name] : cameras.beach;
   const number = (key, fallback) => {
     const value = Number(params.get(key) ?? fallback);
@@ -22,8 +22,8 @@ export function conditions(params, preset = {}) {
   const wind = Math.min(25, Math.max(0, number("wind", preset.wind ?? speed)));
   const angle = number("direction", 8) % 360 * Math.PI / 180;
   const heightFraction = Math.min(1, Math.max(0, number("sun", preset.heightFraction ?? 1)));
-  const cover = params.get("clouds") ?? preset.clouds;
-  const clouds = cloudModes.includes(cover) ? cover : "clear";
+  const cover = params.get("clouds");
+  const clouds = cloudModes.includes(cover) ? cover : preset.clouds ?? sky;
   return { yaw, pitch, height, x, zoom, sun, light, wind, angle, heightFraction, clouds };
 }
 
@@ -180,11 +180,10 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     ambient = mix(vec3f(.18,.197,.18),vec3f(1.17,1.103,1.015),sky);
     ambient += .103*bright*backlit;
   }
-  if (frame.light==3.) {
+  if (grey()>0. && frame.light==3.) {
     deep = vec3f(.175,.295,.256);
     ambient = mix(vec3f(.26,.334,.34),vec3f(.715,.73,.74),sky);
-  }
-  if (grey()>0.) {
+  } else if (grey()>0.) {
     deep = vec3f(.038,.113,.092);
     ambient = mix(vec3f(.13,.185,.205),vec3f(.81,.835,.896),sky);
   }
@@ -197,9 +196,7 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let glint = exp(-.5*dot(mismatch,mismatch)/variance);
   let sparkle = .032*glint/(variance+.0018);
   let amber = vec3f(1.,.59,.19);
-  if (frame.light!=3.) {
-    color += beam()*(1.-exp(-sparkle*amber*vec3f(1.,.67,.3)));
-  }
+  color += beam()*(1.-exp(-sparkle*amber*vec3f(1.,.67,.3)));
   return color;
 }
 
