@@ -29,6 +29,14 @@ fn surfaceFoam(p: vec2f) -> vec3f {
   return sampleGrid(p,${2 * grid.width * grid.rows}u).xyz;
 }
 
+// Interpolation across a wet rock step can put tracer on top of the
+// solid ledge. Keep the impact froth on the water side of the step.
+fn aeration(p: vec2f, sample: vec4f, amount: f32) -> f32 {
+  let relief = freeSurface(p).x-sample.x-bed(p);
+  let waterSide = 1.-smoothstep(.015,.08,relief);
+  return max(sample.w,amount*waterSide*.76);
+}
+
 // The two closest bubbles share a wall. Wrinkle those walls on a
 // finer scale and let gaps open in them as the mixture drains.
 fn cellWall(q: vec2f) -> f32 {
@@ -92,7 +100,7 @@ fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
   let aa = .00024 + min(.004,footprint*.08);
   let wet = smoothstep(-aa,aa,d);
   let amount = surfaceFoam(p).x;
-  let aeration = max(sample.w,amount*mix(.76,.26,smoothstep(.045,.14,sample.x)));
+  let air = aeration(p,sample,amount);
   let rush = smoothstep(-.24,.35,flow.x);
   let rim = (1.-smoothstep(.00082,.0016+aa,abs(d-.0013))) * smoothstep(.0001,.002,sample.x);
   let cells = lace(p,flow,amount,footprint);
@@ -102,7 +110,7 @@ fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
   let strands = smoothstep(.37,.68,chop+.35*(cells-.5));
   let fringe = smoothstep(.002,.0045,d);
   let raft = max(strands,fringe)*web*(1.-smoothstep(.018,.045,d))*(.28+.72*rush);
-  let white = smoothstep(.1,.64,aeration) * smoothstep(.24,.61,cells+.22*aeration);
+  let white = smoothstep(.1,.64,air) * smoothstep(.24,.61,cells+.22*air);
   let bubbles = max(rim*(.36+.64*rush),max(raft,white)*wet)*smoothstep(.006,.085,amount);
   let diffuse = mix(vec3f(1.,.916,.81),vec3f(.90,.92,1.),frame.day);
   let bubbleLight = 1.006+.21*(chop-.5)+.18*(grit-.5)+.18*(cells-.5);

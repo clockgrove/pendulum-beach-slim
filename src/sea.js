@@ -306,7 +306,7 @@ fn whitecap(strength: f32) -> f32 {
     let d = water(waterXZ);
     waterCover = mix(1.,smoothstep(.0001,.003,d.x),shoal);
     let amount = surfaceFoam(waterXZ).x;
-    let air = max(d.w,amount*mix(.76,.26,smoothstep(.045,.14,d.x)));
+    let air = aeration(waterXZ,d,amount);
     let foamCover = smoothstep(.08,.58,air)*
       smoothstep(.18,.64,lace(waterXZ,d.yz,amount,footprint)+.21*air);
     color = mix(color,vec3f(1.,.917,.81)*foamLight,foamCover*shoal);
