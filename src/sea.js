@@ -134,6 +134,13 @@ fn ripples(p: vec2f, footprint: f32) -> vec2f {
   return basis*(slope*vec2f(.142,.097))*modulation*(.09+.91*intensity());
 }
 
+// Warm light scattered around the low sun reaches both the shore
+// sheet and the displaced waves, even between direct glints.
+fn sunsetTint(backlit: f32, elevation: f32) -> vec3f {
+  let sunset = backlit*(1.-smoothstep(.07,.35,elevation));
+  return mix(vec3f(1.),vec3f(1.12,.95,.7),sunset);
+}
+
 fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let n = normalize(vec3f(-slope.x,1.,-slope.y));
   let light = sunlight();
@@ -148,10 +155,7 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   var deep = vec3f(.006,.083,.115)+vec3f(.047,.42,.2)*through;
   var ambient = mix(vec3f(.117,.181,.218),vec3f(.553,.663,.769),sky);
   ambient += vec3f(.29,.138,.045)*backlit*bright;
-  // Both the shallow sheet and the displaced waves reflect the warm
-  // horizon around a low sun, even between direct glints.
-  let sunset = backlit*(1.-smoothstep(.07,.35,light.y));
-  ambient *= mix(vec3f(1.),vec3f(1.12,.95,.7),sunset);
+  ambient *= sunsetTint(backlit,light.y);
   if (frame.light==1.) {
     deep = vec3f(.071,.06,.069)+vec3f(.18,.21,.046)*through;
     ambient = mix(vec3f(.038,.03,.046),vec3f(.204,.167,.15),sky);

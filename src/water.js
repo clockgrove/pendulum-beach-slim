@@ -65,7 +65,9 @@ fn focus(q: vec3f, depth: f32, footprint: f32, direct: f32) -> f32 {
 
 fn interfaceLight(ray: vec3f, n: vec3f, through: vec3f, direct: f32) -> vec3f {
   let reflected = reflect(ray,n);
-  let skyLight = sky(reflected,.01);
+  let along = dot(normalize(ray.xz+vec2f(.00001)),normalize(sun.xz));
+  let backlit = pow(max(0.,along),4.);
+  let skyLight = sky(reflected,.01)*sunsetTint(backlit,sun.y);
   let glint = exp(-1200.*(1.-saturate(dot(reflected,sun))));
   let lightMix = mix(through*through,skyLight*skyLight,reflectance(ray,n));
   return sqrt(lightMix+gold*glint*direct*3.);
