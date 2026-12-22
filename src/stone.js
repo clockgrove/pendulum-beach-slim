@@ -118,7 +118,7 @@ fn wrack(p: vec2f) -> vec3f {
     let r = length(leaf);
     let ridge = sqrt(max(0.,1.-r*r));
     let glint = exp(-68.*pow(abs(leaf.x+.36+.15*leaf.y),2.));
-    let olive = vec3f(.188,.205,.123)*(.51+.67*id+.27*ridge);
+    let olive = vec3f(.205,.216,.14)*(.51+.67*id+.27*ridge);
     let wet = olive+vec3f(.49,.59,.58)*glint*ridge*id*(.09+noise(q*12.))-
       .064*exp(-28.*abs(leaf.x));
     color = mix(color,wet,smoothstep(.0,.59,ridge));
