@@ -31,8 +31,8 @@ fn shell(q: vec3f, id: f32, normal: vec3f, pixel: f32) -> vec3f {
   return nacre;
 }
 
-fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32) -> vec3f {
-  let p = o+ray*dist;
+fn scatter(p: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32) -> vec3f {
+  if (pixel>=.01 || p.x<=-.6) { return base; }
   let bank = distance(p.xz,vec2f(3.,-7.))<.47+.12*noise(p.xz*13.);
   let size = select(.14,.043,bank);
   let cell = floor(p.xz/size);

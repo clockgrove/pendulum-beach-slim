@@ -190,9 +190,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
     let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
     let light = visibility(o+ray*min(dist,seaDistance),-1);
     ground = sand(beach,wet,reflection,spread,light,false);
-    if (dist*pixel<.01 && beach.x>-.6) {
-      ground = scatter(o,ray,dist,dist*pixel,ground,light);
-    }
+    ground = scatter(o+ray*dist,ray,dist,dist*pixel,ground,light);
     if (dry || runup < -aa-.12) { return ground; }
   }
   // The run-up follows the beach slope until it joins still water.
@@ -212,10 +210,11 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let lace = mix(detail(froth),.5,smoothstep(.006,.066,spread));
   let foam = smoothstep(.47,.69,lace+.65*(turbulence-.43));
   let lip = abs(runup+.055*(lace-.5));
-  let rim = 1.-smoothstep(.002,.014+aa,lip);
+  // Only thin the foam where a close view resolves the sheet.
+  let wide = max(smoothstep(.65,1.4,min(dist,seaDistance)),smoothstep(.0008,.003,footprint));
+  let rim = 1.-smoothstep(mix(.002,.008,wide),mix(.014,.046,wide)+aa,lip);
   let trail = exp(-abs(runup)*2.9)*smoothstep(-aa,aa,runup);
-  // At close range, leave the clear sheet visible between streaks of foam.
-  let cover = mix(.65,1.,smoothstep(.0008,.003,footprint));
+  let cover = mix(.65,1.,wide);
   let bubbles = max(rim*.82,foam*trail*cover+breaker*(.36+.62*foam));
   color = mix(color,vec3f(.96,.87,.754)*(.73+lace*.34),
               min(1.,bubbles)*(1.-smoothstep(.07,.59,footprint)));
