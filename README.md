@@ -118,16 +118,18 @@ The solver steps depth and momentum over the sand and tapered rock heights, with
 quadratic drag and an aeration field produced by steep, compressive fronts. Each
 step is at most 1/60 s. The mesh uses the resulting surface height and slope,
 including the rock relief. The window follows the walker one row at a time.
-Simulation centres are 16 m apart. Across four metres of shared bed, the window
-blends depth and momentum from the two interiors. Its water balance includes
-both the sea flux and the alongshore flux through the changing row weights.
+Each 80 m simulation covers the entire 32 m window with room for waves on
+both sides. Centres are 24 m apart. Over the middle four metres between
+centres the window interpolates depth and momentum with a single weight for
+each simulation. This gives both cells at every internal face the same flux.
+The water balance counts only the sea and the two ends of the window.
 
 Live and bookmarked frames advance on the same 60 Hz clock from −7 s. A bookmark
 before −2 s gets five seconds of lead-in. Loading a later bookmark takes longer
 because it replays the whole history in batches before signalling readiness.
-The three initial stretches advance together. Beyond them, the next stretch
-warms up over several frames with up to seven seconds of incoming waves.
-Preparation continues during paused walks without moving the displayed clock.
+Entering stretches replay from the same origin in small batches, even when
+paused. If a walk gets ahead of preparation the eye and rocks stay with the
+last complete window until the requested stretch catches up.
 
 After `window.beachReady`, read `window.beachSwash` each frame for sound or inspection.
 Cell (i, j) lies at (x0 + i × dx, z0 + j × dz) metres. At offset

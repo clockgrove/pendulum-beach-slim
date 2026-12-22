@@ -100,8 +100,7 @@ async function start() {
   }
 
   function uniforms(width, height, seconds, view, dt) {
-    const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
-    swash.follow(along, dt);
+    const along = swash.follow((preset.z ?? 0) + view.z + (offset - 1) * 7.31, dt);
     const next = Math.round(along / 4) * 4;
     if (!benchmark && section !== next) {
       section = next;
