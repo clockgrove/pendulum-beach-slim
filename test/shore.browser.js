@@ -42,7 +42,7 @@ async function smoke() {
   await image.decode();
   ctx.drawImage(image, 0, 0);
   const rgb = (x,y) => ctx.getImageData(x,y,1,1).data;
-  check(rgb(80,10)[2] > 100 && rgb(80,10)[0] > rgb(15,80)[0], "sky over darker sea");
+  check(rgb(80,10)[2] > 100 && rgb(80,10)[0] > rgb(15,80)[0], "sky over darker sea " + rgb(80,10) + " vs " + rgb(15,80));
   check(rgb(50,19)[0] > 210, "sunlit sky on the left");
   await wait();
   check(pixels(canvas) === original, "frozen scene changed");
@@ -99,7 +99,7 @@ test("WebGPU shore renders live, freezes reproducibly and responds to controls",
   t.after(() => rm(profile, { recursive: true, force: true, maxRetries: 3 }));
   const browser = spawn(process.env.CHROME_BIN || shell || "google-chrome", [
     "--user-data-dir=" + profile, "--headless", "--no-sandbox", "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader",
-    "--use-angle=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface",
+    "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface",
     "--enable-logging=stderr", "http://127.0.0.1:" + server.address().port,
   ], {stdio:["ignore","ignore","pipe"]});
   let log = "";
