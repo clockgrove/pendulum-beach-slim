@@ -104,8 +104,8 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
 
 // Spray and mesh vertices must agree on the height of the crest,
 // including the transition into the shallow-water grid.
-fn seaSurface(p: vec2f, radius: f32) -> Surface {
-  let delta = p-origin();
+fn seaSurface(delta: vec2f, radius: f32) -> Surface {
+  let p = origin()+delta;
   let far = 1.-smoothstep(34.,90.,radius/frame.eye);
   // Ease displacement immediately around a crouching observer so
   // the near edge cannot fold through the eye.
@@ -146,8 +146,7 @@ fn seaSurface(p: vec2f, radius: f32) -> Surface {
   let radial = .12*exp(8.6*(1.-n/frame.rings));
   let radius = select(select(radial,0.,n==frame.rings),50000.,n==0.);
   let delta = radius*vec2f(sin(bearing),cos(bearing));
-  let p = origin()+delta;
-  var v = seaSurface(p,radius);
+  var v = seaSurface(delta,radius);
   let basis = camera();
   let local = v.offset * basis;
   let xy = local.xy*2.*focal()/frame.size;
@@ -307,7 +306,7 @@ fn whitecap(strength: f32) -> f32 {
     let d = water(waterXZ);
     waterCover = mix(1.,smoothstep(.0001,.003,d.x),shoal);
     let amount = surfaceFoam(waterXZ).x;
-    let air = max(d.w,amount*.76);
+    let air = max(d.w,amount*mix(.76,.26,smoothstep(.045,.14,d.x)));
     let foamCover = smoothstep(.08,.58,air)*
       smoothstep(.18,.64,lace(waterXZ,d.yz,amount,footprint)+.21*air);
     color = mix(color,vec3f(1.,.917,.81)*foamLight,foamCover*shoal);

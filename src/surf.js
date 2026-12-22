@@ -32,7 +32,7 @@ fn surfaceFoam(p: vec2f) -> vec3f {
 // The two closest bubbles share a wall. Wrinkle those walls on a
 // finer scale and let gaps open in them as the mixture drains.
 fn cellWall(q: vec2f) -> f32 {
-  let p = q + .13*gradient(q*1.8);
+  let p = q + .22*gradient(q*.79) + .12*gradient(q*2.2);
   let tile = floor(p);
   var near = vec2f(8.);
   for (var i=0; i<9; i++) {
@@ -57,7 +57,7 @@ fn lace(p: vec2f, velocity: vec2f, amount: f32, footprint: f32) -> f32 {
   let resolved = (1.-smoothstep(.002,.012,footprint))*(1.-smoothstep(.22,.48,amount));
   if (resolved<=0.) { return pattern; }
   let wall = mix(cellWall(a*scale),cellWall(b*scale),blend);
-  return pattern + resolved*.24*(wall-.25);
+  return pattern + resolved*.21*(wall-.18);
 }
 
 fn stranded(p: vec2f, ground: vec3f, footprint: f32, light: f32) -> vec3f {
@@ -69,11 +69,11 @@ fn stranded(p: vec2f, ground: vec3f, footprint: f32, light: f32) -> vec3f {
   let curl = detail(p*vec2f(9.,6.));
   let grain = noise(p*840.);
   let edge = p.x-reach+.09*(curl-.5)+.016*(detail(p*62.)-.5);
-  let width = .012+.034*curl;
+  let width = .005+.081*curl*curl;
   let feather = .004+min(.025,footprint);
   let band = 1.-smoothstep(width-feather,width+feather,abs(edge));
   let bubbles = detail(p*65.)+.3*cellWall(p*52.)+.19*(grain-.5);
-  let coverage = smoothstep(.48,.66,bubbles+line.y*.58+.32*(curl-.5));
+  let coverage = smoothstep(.54,.71,bubbles+line.y*.51+.55*(curl-.5));
   let tint = mix(vec3f(1.,.916,.81),vec3f(.9,.92,1.),frame.day);
   return mix(ground,tint*(.83+.23*grain)*(.51+.49*light),
     bare*band*coverage*smoothstep(.015,.3,line.y));
@@ -92,15 +92,15 @@ fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
   let aa = .00024 + min(.004,footprint*.08);
   let wet = smoothstep(-aa,aa,d);
   let amount = surfaceFoam(p).x;
-  let aeration = max(sample.w,amount*.76);
+  let aeration = max(sample.w,amount*mix(.76,.26,smoothstep(.045,.14,sample.x)));
   let rush = smoothstep(-.24,.35,flow.x);
   let rim = (1.-smoothstep(.00082,.0016+aa,abs(d-.0013))) * smoothstep(.0001,.002,sample.x);
   let cells = lace(p,flow,amount,footprint);
   let thin = 1.-smoothstep(.018,.038,d);
-  let density = .12*thin - .16*(1.-smoothstep(.035,.18,amount)) + .34*(swirl-.5) + .11*(chop-.5);
+  let density = .157*thin - .19*(1.-smoothstep(.035,.18,amount)) + .34*(swirl-.5) + .11*(chop-.5);
   let web = smoothstep(.49,.56,cells+density+.14*(grit-.5));
   let strands = smoothstep(.37,.68,chop+.35*(cells-.5));
-  let fringe = smoothstep(.003,.006,d);
+  let fringe = smoothstep(.002,.0045,d);
   let raft = max(strands,fringe)*web*(1.-smoothstep(.018,.045,d))*(.28+.72*rush);
   let white = smoothstep(.1,.64,aeration) * smoothstep(.24,.61,cells+.22*aeration);
   let bubbles = max(rim*(.36+.64*rush),max(raft,white)*wet)*smoothstep(.006,.085,amount);

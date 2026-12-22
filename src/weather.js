@@ -100,7 +100,7 @@ struct Spray {
   let seed = hash(tile);
   let p = (tile+vec2f(seed,hash(tile+39.)))*1.25;
   let r = distance(p,origin());
-  let surface = seaSurface(p,r);
+  let surface = seaSurface(p-origin(),r);
   let wind = windAxis();
   let flow = p-wind*frame.time*1.7;
   let curl = detail(flow*1.9);
@@ -110,12 +110,13 @@ struct Spray {
   let bore = smoothstep(.12,.46,water(world).w);
   let crest = mix(whitecap(strength),bore,localWater(world));
   let gale = smoothstep(11.,19.,frame.wind);
-  let power = crest*gale*smoothstep(1.5,4.,-p.x)*(1.-smoothstep(26.,39.,r))*smoothstep(1.,4.,r);
+  let gust = smoothstep(.36,.76,detail(flow*.88)+.44*(seed-.5));
+  let power = crest*gust*gale*smoothstep(1.5,4.,-p.x)*(1.-smoothstep(26.,39.,r))*smoothstep(1.,4.,r);
   let uv = vec2f(f32(i%2u)*2.-1.,f32(i/2u));
-  let lift = power*(.44+.68*seed);
-  let drift = wind*(.115*frame.wind*lift*uv.y);
+  let lift = sqrt(power)*(.36+.73*seed);
+  let drift = wind*((.036+.06*hash(tile-18.))*frame.wind*lift*uv.y);
   let basis = camera();
-  let point = surface.offset + basis[0]*uv.x*lift*.88 + vec3f(drift.x,uv.y*lift,drift.y);
+  let point = surface.offset + basis[0]*uv.x*lift*1.14 + vec3f(drift.x,uv.y*lift,drift.y);
   let local = point*basis;
   var v: Spray;
   v.position = vec4f(local.xy*2.*focal()/frame.size,nearPlane,local.z);
@@ -133,7 +134,7 @@ struct Spray {
   let drops = noise(q*69.);
   let radius = length(vec2f(uv.x*(1.7-.9*uv.y),uv.y-.22));
   let body = .49-radius+.51*(billow-.5)+.46*(mist-.5)+.34*(drops-.5);
-  let opacity = .74*v.flow.x*smoothstep(.0,.13,uv.y)*smoothstep(-.19,.14,body);
+  let opacity = .57*v.flow.x*smoothstep(.0,.13,uv.y)*smoothstep(-.19,.14,body);
   let light = mix(vec3f(.73,.81,.95),vec3f(1.,.898,.73),beam());
   let color = light*(.79+.27*mist+.23*drops)*cloudLight(v.anchor);
   return vec4f(surfaceLight(color)*frame.exposure,opacity);

@@ -13,7 +13,7 @@ const path = query => "/index.html?clean&seed=1&" + query + "@1920x1080";
 const requests = new Map([
   ["foam", path("study=foam&t=.5")],
   ["wind", path("study=wind&t=12")],
-  ["fresh", path("study=lace&t=-1")],
+  ["fresh", path("study=breaker&t=3")],
   ["lace", path("study=lace&t=1.5")],
   ["strand", path("study=lace&t=4.5")],
   ["spray", path("view=sea&direction=42&wind=19&t=1")],
