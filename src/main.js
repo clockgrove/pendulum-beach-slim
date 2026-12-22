@@ -1,6 +1,8 @@
 import { cameraControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
-import { scene } from "./scene.js";
+import { createDepthTarget, depthFormat, scene } from "./scene.js";
+import { rocksNear } from "./terrain.js";
+import { views } from "./views.js";
 import { conditions, grid } from "./sea.js";
 
 const canvas = document.querySelector("canvas");
@@ -8,6 +10,8 @@ const message = document.querySelector("p");
 const select = document.querySelector("select");
 const timing = document.querySelector("#timing");
 const params = new URLSearchParams(location.search);
+const study = params.get("study");
+const preset = Object.hasOwn(views, study) ? views[study] : {};
 const weather = conditions(params);
 const benchmark = params.has("seaCost");
 const frozen = params.has("t") && Number.isFinite(Number(params.get("t")));
@@ -42,11 +46,14 @@ async function start() {
   const pipeline = await device.createRenderPipelineAsync({
     layout: "auto",
     vertex: { module, entryPoint: "vertex" },
+    depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "always" },
     fragment: { module, entryPoint: "fragment", targets: [{ format }] },
   });
   const ocean = await device.createRenderPipelineAsync({
     layout: "auto",
     vertex: { module, entryPoint: "seaVertex" },
+    // Test against the shore but keep the waves blending from far to near.
+    depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: "greater" },
     primitive: { topology: "triangle-strip" },
     fragment: {
       module, entryPoint: "seaFragment",
@@ -57,12 +64,20 @@ async function start() {
     },
   });
   const uniform = device.createBuffer({
-    size: 64,
+    size: 96,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
+  const rockBuffer = device.createBuffer({
+    size: 80 * 32,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  let section, count = 0;
   const group = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniform } }],
+    entries: [
+      { binding: 0, resource: { buffer: uniform } },
+      { binding: 1, resource: { buffer: rockBuffer } },
+    ],
   });
 
   const seaGroup = device.createBindGroup({
@@ -77,9 +92,29 @@ async function start() {
   }
 
   function uniforms(width, height, seconds, view) {
-    return new Float32Array([width, height, seconds, offset, view.yaw,
-      view.pitch, view.height, view.z, weather.x, weather.zoom, weather.sun,
-      weather.light, weather.wind, weather.angle, ...grid(width, height)]);
+    const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
+    const next = Math.round(along / 4) * 4;
+    if (!benchmark && section !== next) {
+      section = next;
+      const rocks = rocksNear(section);
+      count = rocks.length;
+      device.queue.writeBuffer(rockBuffer, 0, new Float32Array(rocks.flatMap(r =>
+        [r.x, r.base + .36 * r.height, r.z, r.height, r.rx, .64 * r.height, r.rz, 0])));
+    }
+    // Offshore cameras supply their own lens and sun bearing.
+    const beach = Object.hasOwn(views, study) || weather.x >= 0;
+    const x = beach ? preset.x ?? .38 : weather.x;
+    const zoom = beach ? preset.focal ?? .97 : weather.zoom;
+    const sun = beach ? preset.sun ?? [-.228, .072, .971] : [0, 0, 0];
+    // The seed translation is already included in along. Keep the ocean's
+    // original one-seed phase relative to the terrain for every seed.
+    return new Float32Array([width, height, seconds, offset,
+      view.yaw + (preset.yaw ?? 0), view.pitch + (preset.pitch ?? -.09) + .09,
+      (preset.y ?? 1.65) * view.height / 1.65, along,
+      x, zoom, weather.sun, weather.light,
+      weather.wind, weather.angle, ...grid(width, height),
+      x, 1, preset.daylight ?? 0, count,
+      ...sun, preset.exposure ?? 1]);
   }
 
   if (benchmark) {
@@ -103,11 +138,11 @@ async function start() {
     remeasure = quality.automatic;
     canvas.focus({ preventScroll: true });
   };
-  document.querySelector("footer").hidden = params.has("clean");
+  document.querySelector("footer").hidden = Object.hasOwn(views, study) || params.has("clean");
   message.hidden = true;
 
   let previous, frames = 0, elapsed = 0, seconds = 0;
-  let previousData, submitted = false;
+  let previousData, depth, submitted = false;
   document.onvisibilitychange = () => {
     previous = undefined;
     frames = elapsed = 0;
@@ -154,12 +189,17 @@ async function start() {
     seconds = frozen ? Number(params.get("t")) : seconds + dt;
     const data = uniforms(width, height, seconds, view);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
+      if (!depth || canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        depth?.texture.destroy();
+        depth = createDepthTarget(device, width, height);
+      }
       previousData = data;
       device.queue.writeBuffer(uniform, 0, data);
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({
+        depthStencilAttachment: depth.attachment,
         colorAttachments: [{
           view: context.getCurrentTexture().createView(),
           loadOp: "clear", storeOp: "store",

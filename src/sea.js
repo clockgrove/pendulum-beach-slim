@@ -99,7 +99,7 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let basis = camera();
   let local = v.offset * basis;
   let xy = local.xy*2.*focal()/frame.size;
-  v.position = vec4f(xy,local.z*.5,local.z);
+  v.position = vec4f(xy,nearPlane,local.z);
   return v;
 }
 
@@ -148,6 +148,10 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   var deep = vec3f(.006,.083,.115)+vec3f(.047,.42,.2)*through;
   var ambient = mix(vec3f(.117,.181,.218),vec3f(.553,.663,.769),sky);
   ambient += vec3f(.29,.138,.045)*backlit*bright;
+  // Both the shallow sheet and the displaced waves reflect the warm
+  // horizon around a low sun, even between direct glints.
+  let sunset = backlit*(1.-smoothstep(.07,.35,light.y));
+  ambient *= mix(vec3f(1.),vec3f(1.12,.95,.7),sunset);
   if (frame.light==1.) {
     deep = vec3f(.071,.06,.069)+vec3f(.18,.21,.046)*through;
     ambient = mix(vec3f(.038,.03,.046),vec3f(.204,.167,.15),sky);
@@ -224,6 +228,6 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     color = coast(ray,color,1./focal());
   }
   let opacity = smoothstep(.2,3.,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
-  return vec4f(color+(hash(v.position.xy)-.5)/255.,opacity);
+  return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity);
 }
 `;

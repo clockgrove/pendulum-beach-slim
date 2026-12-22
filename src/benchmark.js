@@ -1,4 +1,5 @@
 import { tiers } from "./quality.js";
+import { createDepthTarget } from "./scene.js";
 
 // Time the production sea draw alone, including attachment load/store.
 // Read many timestamps together to keep CPU synchronization out of them.
@@ -22,11 +23,13 @@ export async function measureSea(device, format, uniform, dataFor, draw) {
       size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
     const view = target.createView();
+    const depth = createDepthTarget(device, width, height);
     let times = [];
     for (let i = 0; i < count; i++) {
       const commands = device.createCommandEncoder();
       const pass = commands.beginRenderPass({
         colorAttachments: [{ view, loadOp: "load", storeOp: "store" }],
+        depthStencilAttachment: depth.attachment,
         timestampWrites: queries ? {
           querySet: queries, beginningOfPassWriteIndex: 2*i, endOfPassWriteIndex: 2*i+1,
         } : undefined,
@@ -52,6 +55,7 @@ export async function measureSea(device, format, uniform, dataFor, draw) {
       read.unmap();
     }
     target.destroy();
+    depth.texture.destroy();
     times = times.slice(8).sort((a, b) => a-b);
     const median = (times[15] + times[16]) / 2;
     lines.push(tier.name + "  ·  " + width + " × " + height + "    " +
