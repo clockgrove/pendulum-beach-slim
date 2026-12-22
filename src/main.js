@@ -8,7 +8,10 @@ const select = document.querySelector("select");
 const timing = document.querySelector("#timing");
 const params = new URLSearchParams(location.search);
 const frozen = params.has("t") && Number.isFinite(Number(params.get("t")));
+// Fold large integers into a small offset before conversion to shader floats.
+// Otherwise a large world-space translation erases sub-metre detail.
 const seed = Number(params.get("seed") ?? 1) | 0;
+const offset = 1 + ((seed - 1) * 0.61803398875 % 1) * 32;
 
 let stopped = false;
 function fail(error) {
@@ -90,7 +93,7 @@ async function start() {
     const dt = Math.min(ms / 1000, 0.1);
     const view = camera(dt);
     seconds = frozen ? Number(params.get("t")) : seconds + dt;
-    const data = new Float32Array([width, height, seconds, seed, view.yaw,
+    const data = new Float32Array([width, height, seconds, offset, view.yaw,
       view.pitch, view.height, view.z]);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
       if (canvas.width !== width) canvas.width = width;
