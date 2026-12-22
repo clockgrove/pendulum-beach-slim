@@ -99,9 +99,9 @@ async function start() {
     pass.draw(2 * (sectors + 1), rings);
   }
 
-  function uniforms(width, height, seconds, view) {
+  function uniforms(width, height, seconds, view, dt) {
     const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
-    swash.follow(along);
+    swash.follow(along, dt);
     const next = Math.round(along / 4) * 4;
     if (!benchmark && section !== next) {
       section = next;
@@ -197,13 +197,13 @@ async function start() {
     const view = camera(dt);
     seconds = frozen ? bookmark : seconds + dt;
     // Let the browser process input between batches for distant bookmarks.
-    if (seconds - swash.time > 1) {
-      swash.advanceTo(swash.time + 1);
+    if (seconds - swash.time > .25) {
+      swash.advanceTo(swash.time + .25);
       previous = undefined;
       requestAnimationFrame(frame);
       return;
     }
-    const data = uniforms(width, height, seconds, view);
+    const data = uniforms(width, height, seconds, view, dt);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
       if (!depth || canvas.width !== width || canvas.height !== height) {
         canvas.width = width;

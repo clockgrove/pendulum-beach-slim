@@ -77,6 +77,53 @@ test("paused walking restores the breaking sheet on newly exposed rows", () => {
   }
 });
 
+test("oblique swash crosses both former reflecting joins at the centred run-up", () => {
+  const sea = weather(6, 45);
+  const walk = Swash.playback(sea, 0);
+  walk.advanceTo(.75);
+  const edge = (s, z) => {
+    const start = cell(s, x0, z);
+    const row = s.state.h.subarray(start, start + width);
+    return row.findLastIndex(depth => depth >= .004);
+  };
+  for (const z of [16, -16]) {
+    const centred = Swash.playback(sea, z);
+    centred.advanceTo(.75);
+    walk.follow(z);
+    for (const row of [z - dz, z]) {
+      assert.equal(edge(walk, row), edge(centred, row));
+      if (z === 16) assert.equal(edge(walk, row), Math.round((.6 - x0) / dx));
+    }
+    const before = walk.snapshot().slice(width * 4);
+    walk.follow(z + dz);
+    const moved = walk.snapshot();
+    assert.ok(before.every((value, i) => value === moved[i]));
+  }
+});
+
+test("walking prepares the next stretch within a fixed solver budget per frame", t => {
+  const s = Swash.playback(weather(6), 0);
+  s.advanceTo(8);
+  // Count both directional sweeps on every real stretch, including
+  // newly allocated ones. This bound does not depend on machine speed.
+  const solver = s.bands.values().next().value ?? s;
+  const sweep = t.mock.method(Object.getPrototypeOf(solver), "sweep");
+  function frame(z, seconds, dt, limit) {
+    const before = sweep.mock.callCount();
+    s.follow(z, dt);
+    s.advanceTo(seconds);
+    s.snapshot();
+    const work = sweep.mock.callCount() - before;
+    assert.ok(work <= limit, work + " sweeps at z=" + z);
+    assert.equal(s.z0, (Math.round(z / dz) - rows / 2) * dz);
+  }
+  frame(.2, 8 + 1 / 60, 1 / 60, 14);
+  // Walk beyond the 6 m preparation zone at the largest frame interval
+  // allowed by main.js. Then reverse with a frozen clock.
+  for (let i = 1; i <= 55; i++) frame(.2 + i * .16, 8 + i / 10, .1, 78);
+  for (let i = 1; i <= 110; i++) frame(9 - i * .16, 13.5, .1, 30);
+});
+
 test("mesh elevation and slopes follow the water spilling over the stone lip", () => {
   const s = new Swash(weather(6), 0, -7);
   s.advance(11.5);

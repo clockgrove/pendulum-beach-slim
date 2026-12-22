@@ -20,21 +20,16 @@ function fields() {
 // hydrostatically reconstructed local Lax-Friedrichs flux. At a step only
 // water ABOVE the higher bed can cross. The missing column pressure acts
 // on the step, preserving a resting lake even across partially dry cells.
-export class Swash {
-  constructor(weather, along = 0, time = 0) {
-    this.weather = weather;
-    this.modes = incomingModes(weather);
-    this.startTime = time;
-    this.originRow = Math.round(along / dz) - rows / 2;
-    this.bands = new Map();
+class Stretch {
+  constructor(modes, first, time) {
+    this.modes = modes;
+    this.first = first;
+    this.z0 = first * dz;
+    this.time = time;
     this.bed = new Float64Array(size);
     this.state = fields();
     this.next = fields();
-    this.upload = new Float32Array(size * 8);
-    this.frame = this.upload.subarray(0, size * 4);
-    this.surface = this.upload.subarray(size * 4);
-    this.z0 = this.originRow * dz;
-    this.time = time;
+    this.weight = new Float64Array(rows);
     this.exchange = 0;
     this.fill();
   }
@@ -57,57 +52,6 @@ export class Swash {
         this.state.u[n] = this.state.v[n] = this.state.breaking[n] = 0;
       }
     }
-  }
-
-  // Replay adjacent stretches on the original row lattice. One replay
-  // supplies up to 32 m of walking, even with the clock stopped. Retain
-  // only the two bands under the window and one for the return walk.
-  band(first) {
-    let band = this.bands.get(first);
-    if (band) this.bands.delete(first);
-    else band = new Swash(this.weather, (first + rows / 2) * dz, this.startTime);
-    this.bands.set(first, band);
-    if (this.bands.size > 3) this.bands.delete(this.bands.keys().next().value);
-    band.advance(this.time - band.time);
-    return band;
-  }
-
-  follow(along) {
-    const first = Math.round(along / dz) - rows / 2;
-    const shift = first - Math.round(this.z0 / dz);
-    if (!shift) return;
-    const entering = Math.min(rows, Math.abs(shift));
-    for (const field of [this.bed, ...Object.values(this.state)]) {
-      field.copyWithin(Math.max(0, -shift * width), Math.max(0, shift * width));
-    }
-    this.z0 = first * dz;
-    const end = shift > 0 ? rows : entering;
-    for (let j = end - entering; j < end;) {
-      const start = this.originRow + Math.floor((first + j - this.originRow) / rows) * rows;
-      const band = this.band(start);
-      const offset = first + j - start;
-      const count = Math.min(end - j, rows - offset);
-      const slice = field => field.subarray(offset * width, (offset + count) * width);
-      this.bed.set(slice(band.bed), j * width);
-      for (const key of Object.keys(this.state)) {
-        this.state[key].set(slice(band.state[key]), j * width);
-      }
-      j += count;
-    }
-    // A change of control volume starts a new exchange interval.
-    this.exchange = 0;
-  }
-
-  // Bookmarks and live frames must cross exactly the same solver ticks.
-  // Never insert a short numerical step at an arbitrary display boundary.
-  static playback(weather, along, seconds = 0) {
-    return new Swash(weather, along, Math.min(-7, seconds - 5));
-  }
-
-  advanceTo(seconds) {
-    const tick = Math.round((seconds - this.startTime) / step);
-    const current = Math.round((this.time - this.startTime) / step);
-    for (let i = current; i < tick; i++) this.advance(step);
   }
 
   // Linear incoming long-wave characteristic, limited in the shoals.
@@ -148,7 +92,7 @@ export class Swash {
         mass = boundarySpeed * (boundarySpeed > 0 ? still : h);
         momentum = mass * boundarySpeed + .5 * gravity * column * column;
         lateral = mass * (mass > 0 ? 0 : cross);
-        this.exchange += dt * dz * mass;
+        this.exchange += dt * dz * mass * this.weight[line];
       }
       for (let i = 0; i < count; i++, n += stride) {
         // A completely dry stencil has no pressure or transport.
@@ -168,6 +112,11 @@ export class Swash {
         const leftFlux = .5 * a * (speed + signal);
         const rightFlux = .5 * b * (other - signal);
         const flux = leftFlux + rightFlux;
+        // In the overlap a face transfers volume from a row counted
+        // with one weight to its neighbour counted with another.
+        if (!across && !wall && this.weight[i + 1] !== this.weight[i]) {
+          this.exchange += dt * dx * flux * (this.weight[i + 1] - this.weight[i]);
+        }
         const pressure = .25 * gravity * (b * b - a * a);
         const normal = leftFlux * speed + rightFlux * other;
         const tangent = leftFlux * cross + rightFlux * v[k];
@@ -223,6 +172,146 @@ export class Swash {
       for (let i = 0; i < substeps; i++) this.signal = this.sweep(false, dt / substeps);
       seconds -= dt;
       this.time += dt;
+    }
+  }
+
+  advanceTo(time) {
+    const ticks = Math.round((time - this.time) / step);
+    for (let i = 0; i < ticks; i++) this.advance(step);
+  }
+}
+
+// Centres are 16 m apart. Each stretch contributes its inner 6 m on
+// either side at full weight, then hands off over 4 m of shared bed.
+// Both reflecting walls are at least 6 m outside the contributing area.
+const stride = rows / 2;
+const reach = stride * 5 / 8;
+function weight(distance) {
+  const d = Math.abs(distance);
+  if (d < stride / 2) return 1 - weight(stride - d);
+  const t = Math.max(0, (reach - d) / (2 * reach - stride));
+  return t * t * (3 - 2 * t);
+}
+
+export class Swash {
+  constructor(weather, along = 0, time = 0) {
+    this.modes = incomingModes(weather);
+    this.startTime = this.time = time;
+    this.originRow = Math.round(along / dz) - stride;
+    this.bands = new Map();
+    this.bed = new Float64Array(size);
+    this.state = fields();
+    this.upload = new Float32Array(size * 8);
+    this.frame = this.upload.subarray(0, size * 4);
+    this.surface = this.upload.subarray(size * 4);
+    this.follow(along);
+    // Keep the starting view for exact return walks on a frozen clock.
+    this.home = new Map(this.bands);
+  }
+
+  static playback(weather, along, seconds = 0) {
+    return new Swash(weather, along, Math.min(-7, seconds - 5));
+  }
+
+  // Keep one stretch ahead of each end of the interval containing the
+  // walker. A new stretch has 6 m (3.75 s at walking speed) to catch up
+  // before its first nonzero weight. Prepare even when time is frozen.
+  follow(along, frameSeconds) {
+    const first = Math.round(along / dz) - stride;
+    const position = (first - this.originRow) / stride;
+    const low = Math.floor(position) - 1, high = Math.ceil(position) + 1;
+    const budget = Math.max(1, Math.ceil((frameSeconds ?? .1) * 2.5 / step));
+    // Rapid button presses can jump ahead of a warming stretch. Keep
+    // the last complete view and discard obsolete preparation work.
+    for (const [i, band] of this.bands) {
+      if ((i < low || i > high) && !band.weight.some(Boolean)) this.bands.delete(i);
+    }
+    let ready = true;
+    for (let i = low; i <= high; i++) {
+      const start = this.originRow + i * stride;
+      let band = this.bands.get(i);
+      if (!band) {
+        const home = this.home?.get(i);
+        band = home && Math.abs(home.time - this.time) < 1e-8 ? home :
+          new Stretch(this.modes, start, Math.max(this.startTime, this.time - 7));
+        band.weight.fill(0);
+        band.exchange = 0;
+        this.bands.set(i, band);
+      }
+      if (this.time - band.time < step / 2) continue;
+      const visible = Math.abs(start - first) < stride + reach;
+      // Direct offline seeks can jump over the entire preparation zone.
+      // The animation loop always supplies a frame interval and never waits.
+      const target = visible && frameSeconds === undefined ? this.time :
+        Math.min(this.time, band.time + budget * step);
+      band.advanceTo(target);
+      if (visible && this.time - band.time >= step / 2) ready = false;
+    }
+    if (!ready) return;
+    for (const i of this.bands.keys()) {
+      if (i < low || i > high) this.bands.delete(i);
+    }
+    if (this.first === first) return;
+    this.first = first;
+    this.z0 = first * dz;
+    for (const band of this.bands.values()) {
+      band.exchange = 0;
+      for (let j = 0; j < rows; j++) {
+        const row = band.first + j - first;
+        band.weight[j] = row >= 0 && row < rows ? weight(j - stride) : 0;
+      }
+    }
+    this.compose();
+  }
+
+  // Live frames and bookmarks cross exactly the same solver ticks.
+  advanceTo(seconds) {
+    const tick = Math.round((seconds - this.startTime) / step);
+    const current = Math.round((this.time - this.startTime) / step);
+    if (tick <= current) return;
+    const elapsed = (tick - current) * step;
+    for (const band of this.bands.values()) band.advanceTo(band.time + elapsed);
+    this.time = this.startTime + tick * step;
+    this.compose();
+  }
+
+  advance(seconds) {
+    for (const band of this.bands.values()) band.advance(seconds);
+    this.time += seconds;
+    this.compose();
+  }
+
+  // Combine conserved quantities on the world lattice. A dry contributor
+  // must not slow the flowing water on the other side of a join.
+  compose() {
+    const { h, u, v, breaking } = this.state;
+    h.fill(0);
+    u.fill(0);
+    v.fill(0);
+    breaking.fill(0);
+    this.exchange = 0;
+    for (const band of this.bands.values()) {
+      this.exchange += band.exchange;
+      const state = band.state;
+      for (let j = 0; j < rows; j++) {
+        const w = band.weight[j];
+        if (!w) continue;
+        let n = j * width;
+        let k = (band.first + j - this.first) * width;
+        for (let i = 0; i < width; i++, n++, k++) {
+          this.bed[k] = band.bed[n];
+          const depth = w * state.h[n];
+          h[k] += depth;
+          u[k] += depth * state.u[n];
+          v[k] += depth * state.v[n];
+          breaking[k] += w * state.breaking[n];
+        }
+      }
+    }
+    for (let i = 0; i < size; i++) {
+      if (!h[i]) continue;
+      u[i] /= h[i];
+      v[i] /= h[i];
     }
   }
 
