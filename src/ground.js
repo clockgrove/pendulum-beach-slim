@@ -73,7 +73,7 @@ fn sand(p: vec2f, wet: f32, ray: vec3f, footprint: f32, shade: f32, submerged: b
   let reflected = reflect(ray,n);
   let facing = saturate(dot(n,-ray));
   let sheen = .045+.955*(1.-smoothstep(.06,.72,facing));
-  let glint = exp(-1900.*dot(reflected-sun,reflected-sun))*shade;
+  let glint = exp(-1900.*dot(reflected-sun,reflected-sun))*beam()*shade;
   let image = sky(reflected,.004+.024*(1.-film))+.95*gold*glint;
   return mix(grainsLit,image,film*sheen);
 }
