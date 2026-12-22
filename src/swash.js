@@ -22,20 +22,26 @@ function fields() {
 // on the step, preserving a resting lake even across partially dry cells.
 export class Swash {
   constructor(weather, along = 0, time = 0) {
+    this.weather = weather;
     this.modes = incomingModes(weather);
+    this.startTime = time;
+    this.originRow = Math.round(along / dz) - rows / 2;
+    this.bands = new Map();
     this.bed = new Float64Array(size);
     this.state = fields();
     this.next = fields();
-    this.frame = new Float32Array(size * 4);
-    this.z0 = (Math.round(along / dz) - rows / 2) * dz;
+    this.upload = new Float32Array(size * 8);
+    this.frame = this.upload.subarray(0, size * 4);
+    this.surface = this.upload.subarray(size * 4);
+    this.z0 = this.originRow * dz;
     this.time = time;
     this.exchange = 0;
-    this.fill(0, rows);
+    this.fill();
   }
 
-  fill(begin, end) {
+  fill() {
     const rocks = rocksNear(this.z0 + rows * dz / 2);
-    for (let j = begin; j < end; j++) {
+    for (let j = 0; j < rows; j++) {
       const z = this.z0 + j * dz;
       for (let i = 0; i < width; i++) {
         const x = x0 + i * dx;
@@ -53,17 +59,55 @@ export class Swash {
     }
   }
 
+  // Replay adjacent stretches on the original row lattice. One replay
+  // supplies up to 32 m of walking, even with the clock stopped. Retain
+  // only the two bands under the window and one for the return walk.
+  band(first) {
+    let band = this.bands.get(first);
+    if (band) this.bands.delete(first);
+    else band = new Swash(this.weather, (first + rows / 2) * dz, this.startTime);
+    this.bands.set(first, band);
+    if (this.bands.size > 3) this.bands.delete(this.bands.keys().next().value);
+    band.advance(this.time - band.time);
+    return band;
+  }
+
   follow(along) {
-    const shift = Math.round(along / dz) - rows / 2 - Math.round(this.z0 / dz);
+    const first = Math.round(along / dz) - rows / 2;
+    const shift = first - Math.round(this.z0 / dz);
     if (!shift) return;
-    const start = Math.min(rows, Math.abs(shift));
+    const entering = Math.min(rows, Math.abs(shift));
     for (const field of [this.bed, ...Object.values(this.state)]) {
       field.copyWithin(Math.max(0, -shift * width), Math.max(0, shift * width));
     }
-    this.z0 = (Math.round(along / dz) - rows / 2) * dz;
-    this.fill(shift > 0 ? rows - start : 0, shift > 0 ? rows : start);
+    this.z0 = first * dz;
+    const end = shift > 0 ? rows : entering;
+    for (let j = end - entering; j < end;) {
+      const start = this.originRow + Math.floor((first + j - this.originRow) / rows) * rows;
+      const band = this.band(start);
+      const offset = first + j - start;
+      const count = Math.min(end - j, rows - offset);
+      const slice = field => field.subarray(offset * width, (offset + count) * width);
+      this.bed.set(slice(band.bed), j * width);
+      for (const key of Object.keys(this.state)) {
+        this.state[key].set(slice(band.state[key]), j * width);
+      }
+      j += count;
+    }
     // A change of control volume starts a new exchange interval.
     this.exchange = 0;
+  }
+
+  // Bookmarks and live frames must cross exactly the same solver ticks.
+  // Never insert a short numerical step at an arbitrary display boundary.
+  static playback(weather, along, seconds = 0) {
+    return new Swash(weather, along, Math.min(-7, seconds - 5));
+  }
+
+  advanceTo(seconds) {
+    const tick = Math.round((seconds - this.startTime) / step);
+    const current = Math.round((this.time - this.startTime) / step);
+    for (let i = current; i < tick; i++) this.advance(step);
   }
 
   // Linear incoming long-wave characteristic, limited in the shoals.
@@ -172,7 +216,8 @@ export class Swash {
     // Each directional sweep has its own CFL limit. The inlet can raise
     // the speed above the still-water value even on the first step.
     while (seconds > 1e-10) {
-      const dt = Math.min(step, seconds, .7 * dx / Math.max(6, this.signal ?? 0));
+      const remaining = Math.abs(seconds - step) < 1e-10 ? step : seconds;
+      const dt = Math.min(step, remaining, .7 * dx / Math.max(6, this.signal ?? 0));
       const speed = this.sweep(true, dt);
       const substeps = Math.max(1, Math.ceil(dt * speed / (.7 * dz)));
       for (let i = 0; i < substeps; i++) this.signal = this.sweep(false, dt / substeps);
@@ -185,11 +230,23 @@ export class Swash {
   // readers. Its contents are valid until the next call.
   snapshot() {
     const { h, u, v, breaking } = this.state;
+    const elevation = i => this.bed[i] + h[i];
     for (let i = 0; i < size; i++) {
       this.frame[4 * i] = h[i];
       this.frame[4 * i + 1] = u[i];
       this.frame[4 * i + 2] = v[i];
       this.frame[4 * i + 3] = breaking[i];
+
+      // Mesh positions and normals use the same free surface. Use
+      // one-sided differences at the four boundaries of the grid.
+      const left = i % width ? i - 1 : i;
+      const right = i % width < width - 1 ? i + 1 : i;
+      const front = i < width ? i : i - width;
+      const back = i < size - width ? i + width : i;
+      this.surface[4 * i] = elevation(i);
+      this.surface[4 * i + 1] = (elevation(right) - elevation(left)) / ((right - left) * dx);
+      this.surface[4 * i + 2] = (elevation(back) - elevation(front)) / ((back - front) / width * dz);
+      this.surface[4 * i + 3] = breaking[i];
     }
     return this.frame;
   }

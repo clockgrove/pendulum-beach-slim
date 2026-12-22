@@ -98,9 +98,13 @@ The first six long waves of the offshore spectrum drive a shallow-water grid. Th
 boundary exchanges water in both directions. The other three boundaries are closed.
 The solver steps depth and momentum over the sand and tapered rock heights, with
 quadratic drag and an aeration field produced by steep, compressive fronts. Each
-step is at most 1/60 s. The window follows the walker one row at a time. Paused
-views replay from −7 s for bookmarks from −2 to 15 s and use a bounded 5–22 s
-pre-roll elsewhere, so distant bookmarks can differ from uninterrupted live play.
+step is at most 1/60 s. The mesh uses the resulting surface height and slope,
+including the rock relief. The window follows the walker one row at a time,
+replaying the incident waves on newly exposed stretches even when paused.
+
+Live and bookmarked frames advance on the same 60 Hz clock from −7 s. A bookmark
+before −2 s gets five seconds of lead-in. Loading a later bookmark takes longer
+because it replays the whole history in batches before signalling readiness.
 
 After `window.beachReady`, read `window.beachSwash` each frame for sound or inspection.
 Cell (i, j) lies at (x0 + i × dx, z0 + j × dz) metres. At offset

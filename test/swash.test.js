@@ -62,21 +62,68 @@ test("the bore splits, stalls uphill, then drains down sand and over a stone lip
   assert.ok(s.state.u[sand] < -.06 && s.state.h[sand] < .004);
 });
 
+test("paused walking restores the breaking sheet on newly exposed rows", () => {
+  const s = new Swash(weather(6), 0, -7);
+  s.advance(9);
+  const before = s.snapshot().slice();
+  assert.ok(s.state.h[cell(s, 1.8, 0)] > .01);
+  for (const z of [20, -40]) {
+    s.follow(z);
+    s.advance(0);
+    assert.ok(Math.abs(s.state.u[cell(s, -6, z)]) > .001);
+    s.follow(0);
+    s.advance(0);
+    assert.ok(s.snapshot().every((value, i) => value === before[i]), "return from " + z);
+  }
+});
+
+test("mesh elevation and slopes follow the water spilling over the stone lip", () => {
+  const s = new Swash(weather(6), 0, -7);
+  s.advance(11.5);
+  s.snapshot();
+  const lip = cell(s, -1.8, 5.8);
+  const eta = i => s.bed[i] + s.state.h[i];
+  const offset = s.frame.length + 4 * lip;
+  assert.deepEqual(s.upload.slice(offset, offset + 4), Float32Array.of(
+    eta(lip), (eta(lip + 1) - eta(lip - 1)) / (2 * dx),
+    (eta(lip + width) - eta(lip - width)) / (2 * dz), s.state.breaking[lip]));
+  assert.ok(s.upload[offset] > s.upload[offset - 4] && s.state.u[lip] < -.2);
+});
+
+test("bookmark replay matches uneven live frames at the wet edge after 18 seconds", () => {
+  const live = Swash.playback(weather(6), 0);
+  live.advanceTo(0);
+  for (let frame = 1; frame <= 18 * 73; frame++) live.advanceTo(frame / 73);
+  const paused = Swash.playback(weather(6), 0, 18);
+  paused.advanceTo(18);
+  const edge = cell(live, 2.85, 2.2);
+  assert.ok(live.state.h[edge] > .001 && live.state.h[edge] < .002);
+  assert.equal(paused.state.h[edge], live.state.h[edge]);
+  const before = live.snapshot();
+  assert.ok(paused.snapshot().every((value, i) => value === before[i]));
+});
+
 test("water balance and stable run-up to backwash across the weather range", () => {
   const peaks = [];
-  for (const wind of [...Array(26).keys(), .5, 6.25, 24.99]) {
-    const s = new Swash(weather(wind), 0, -7);
+  const cases = [...Array(26).keys(), .5, 6.25, 24.99].map(wind => [wind, 8]);
+  for (const direction of [45, -55, 90, -90]) {
+    for (const wind of [0, 6, 25]) cases.push([wind, direction]);
+  }
+  for (const [wind, direction] of cases) {
+    const label = wind + " m/s at " + direction + "°";
+    const s = new Swash(weather(wind, direction), 0, -7);
+    if (direction === 90) assert.equal(s.modes.filter(m => m.kx > 0).length, 3);
     const initial = volume(s);
     let height = 0, speed = 0, foam = 0, reach = -Infinity;
     let positive = false, reversal = false;
     for (let tick = 0; tick < 52; tick++) {
       s.advance(.25);
       const { h, u, v, breaking } = s.state;
-      assert.ok(Math.abs(volume(s) - initial - s.exchange) < 1e-8, 'volume at wind ' + wind);
+      assert.ok(Math.abs(volume(s) - initial - s.exchange) < 1e-8, 'volume at wind ' + label);
       for (let i = 0; i < h.length; i++) {
         if (!(h[i] >= 0 && h[i] < 2 && Math.abs(u[i]) < 6 && Math.abs(v[i]) < 6 &&
               breaking[i] >= 0 && breaking[i] <= 1)) {
-          assert.fail(`unstable at wind ${wind}, t=${s.time}, cell ${i}`);
+          assert.fail(`unstable at wind ${label}, t=${s.time}, cell ${i}`);
         }
       }
       const shore = cell(s, 0, 0);
@@ -89,8 +136,8 @@ test("water balance and stable run-up to backwash across the weather range", () 
         if (h[i] >= .004) reach = Math.max(reach, (i - shore) * dx);
       }
     }
-    assert.ok(reversal, 'no reversal at wind ' + wind);
-    peaks[wind] = { height, speed, foam, reach };
+    assert.ok(reversal, 'no reversal at wind ' + label);
+    if (direction === 8) peaks[wind] = { height, speed, foam, reach };
   }
   for (const key of ['height', 'speed', 'foam', 'reach']) {
     assert.ok(peaks[0][key] < peaks[6][key] && peaks[6][key] < peaks[25][key], key);

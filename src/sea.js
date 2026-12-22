@@ -114,11 +114,8 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let world = p-vec2f(0.,frame.seed*7.31);
   let shoal = localWater(world);
   if (shoal>0.) {
-    let d = water(world);
-    let dx = vec2f(.15,0.);
-    let slope = vec2f(water(world+dx).x-water(world-dx).x,
-                      water(world+dx.yx).x-water(world-dx.yx).x)/.3;
-    let surface = vec4f((d.x+bedSlope*p.x)*near, slope+vec2f(bedSlope,0.),d.w*.31);
+    let d = freeSurface(world);
+    let surface = vec4f(d.x*near,d.yz,d.w*.31);
     w = mix(w,surface,shoal);
   }
   var v: Surface;
@@ -254,8 +251,10 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   color = mix(color,foam,caps*(1.-far));
   let world = p-vec2f(0.,frame.seed*7.31);
   let shoal = localWater(world);
+  var cover = 1.;
   if (shoal>0.) {
     let d = water(world);
+    cover = mix(1.,smoothstep(.0001,.003,d.x),shoal);
     let foamCover = smoothstep(.08,.58,d.w)*smoothstep(.18,.64,lace(world,d.yz)+.21*d.w);
     color = mix(color,vec3f(1.,.917,.81)*foamLight,foamCover*shoal);
   }
@@ -264,6 +263,6 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     color = coast(ray,color,1./focal());
   }
   let opacity = smoothstep(.2,3.,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
-  return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity);
+  return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity*cover);
 }
 `;

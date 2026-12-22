@@ -3,14 +3,22 @@ import { grid } from "./swash.js";
 export const surf = /* wgsl */ `
 @group(0) @binding(2) var<storage,read> swash: array<vec4f>;
 
-fn water(p: vec2f) -> vec4f {
+fn sampleGrid(p: vec2f, offset: u32) -> vec4f {
   let cell = vec2f(${grid.dx},${grid.dz});
   let start = vec2f(${grid.x0},frame.z0);
   let q = clamp((p-start)/cell, vec2f(0.), vec2f(${grid.width - 1.001},${grid.rows - 1.001}));
-  let i = u32(q.y)*${grid.width}u + u32(q.x);
+  let i = offset + u32(q.y)*${grid.width}u + u32(q.x);
   let j = i + ${grid.width}u;
   let f = fract(q);
   return mix(mix(swash[i],swash[i+1u],f.x),mix(swash[j],swash[j+1u],f.x),f.y);
+}
+
+fn water(p: vec2f) -> vec4f {
+  return sampleGrid(p,0u);
+}
+
+fn freeSurface(p: vec2f) -> vec4f {
+  return sampleGrid(p,${grid.width * grid.rows}u);
 }
 
 fn localWater(p: vec2f) -> f32 {

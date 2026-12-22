@@ -72,14 +72,10 @@ async function start() {
     size: 80 * 32,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
-  // Replay the same timeline for the opening sequence. Bound the work for
-  // arbitrarily distant bookmarks, with at least five seconds of spin-up.
-  const bookmark = Number(params.get("t"));
-  const startTime = frozen ? Math.max(bookmark - 22, Math.min(-7, bookmark - 5)) : -7;
-  const swash = new Swash(weather, (preset.z ?? 0) + (offset - 1) * 7.31,
-    startTime);
+  const bookmark = frozen ? Number(params.get("t")) : 0;
+  const swash = Swash.playback(weather, (preset.z ?? 0) + (offset - 1) * 7.31, bookmark);
   const waterBuffer = device.createBuffer({
-    size: swash.frame.byteLength,
+    size: swash.upload.byteLength,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
   const waterEntry = { binding: 2, resource: { buffer: waterBuffer } };
@@ -199,7 +195,14 @@ async function start() {
     const height = Math.max(1, Math.round(canvas.clientHeight * scale));
     const dt = Math.min(ms / 1000, 0.1);
     const view = camera(dt);
-    seconds = frozen ? Number(params.get("t")) : seconds + dt;
+    seconds = frozen ? bookmark : seconds + dt;
+    // Let the browser process input between batches for distant bookmarks.
+    if (seconds - swash.time > 1) {
+      swash.advanceTo(swash.time + 1);
+      previous = undefined;
+      requestAnimationFrame(frame);
+      return;
+    }
     const data = uniforms(width, height, seconds, view);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
       if (!depth || canvas.width !== width || canvas.height !== height) {
@@ -209,8 +212,9 @@ async function start() {
         depth = createDepthTarget(device, width, height);
       }
       previousData = data;
-      swash.advance(seconds - swash.time);
-      device.queue.writeBuffer(waterBuffer, 0, swash.snapshot());
+      swash.advanceTo(seconds);
+      swash.snapshot();
+      device.queue.writeBuffer(waterBuffer, 0, swash.upload);
       window.beachSwash = { ...swashGrid, z0: swash.z0, time: seconds, data: swash.frame };
       device.queue.writeBuffer(uniform, 0, data);
       const encoder = device.createCommandEncoder();
