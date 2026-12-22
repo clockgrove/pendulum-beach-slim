@@ -118,6 +118,21 @@ Use [the foam study](index.html?study=foam&t=0.5) to see the bubble rim in diffu
 Run `node scripts/swash.mjs` with the GPU service for the nine crouched frames, the
 full-size foam comparison and the measured verdicts. The command prints its output directory.
 
+For foam close-ups, crouch [beside a breaking wave](index.html?study=breaker&t=3.6)
+or [at the run-up](index.html?study=lace&t=1.5). At [4.5 seconds](index.html?study=lace&t=4.5)
+the returning water exposes a broken line of bubbles. Remove the time to watch it fade.
+The solver mixes foam into incoming water at breaking fronts and rock steps.
+The current shears the cell pattern as the bubbles drain. Each row keeps the
+position and strength of the last high-water line at the 4 mm contour.
+Above 11 m/s the [wind lifts spray](index.html?view=sea&wind=19&direction=42&t=1&clean)
+from whitecaps and nearshore breakers as well as the rocks.
+
+Run `node scripts/foam.mjs` with the GPU service for [the full-size frames](docs/foam/).
+It prints a new output directory. Pass `crouch` for the three low views, `studies`
+for the foam and wind measurements and pairs, or `spray` for the offshore comparison.
+The latter counts pixels brightened by airborne spray against a separate control
+render at the same wind speed, time and heading with the crest draw omitted.
+
 The first six long waves of the offshore spectrum drive a shallow-water grid. The sea
 boundary exchanges water in both directions. The other three boundaries are closed.
 The solver steps depth and momentum over the sand and tapered rock heights, with

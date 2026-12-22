@@ -258,7 +258,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let rim = 1.-smoothstep(mix(.002,.008,wide)*bedSlope,mix(.014,.046,wide)*bedSlope+aa,lip);
   let trail = smoothstep(.00082,.0016+aa,lip);
   let cover = mix(.65,1.,wide);
-  let breaker = smoothstep(.1,.64,sample.w);
+  let breaker = smoothstep(.1,.48,aeration(q,sample,surfaceFoam(q).x));
   let bubbles = max(breaker,max(rim,cover*mix(trail,1.,wide)));
   let color = mix(background,mix(clear,washed,bubbles),local);
   return surfaceLight(color)*illumination;

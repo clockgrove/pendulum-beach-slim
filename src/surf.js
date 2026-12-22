@@ -110,7 +110,8 @@ fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
   let strands = smoothstep(.37,.68,chop+.35*(cells-.5));
   let fringe = smoothstep(.002,.0045,d);
   let raft = max(strands,fringe)*web*(1.-smoothstep(.018,.045,d))*(.28+.72*rush);
-  let white = smoothstep(.1,.64,air) * smoothstep(.24,.61,cells+.22*air);
+  let white = smoothstep(.13,.49,air+.18*(swirl-.5)) *
+    smoothstep(.28,.57,cells+.21*air+.18*(chop-.5));
   let bubbles = max(rim*(.36+.64*rush),max(raft,white)*wet)*smoothstep(.006,.085,amount);
   let diffuse = mix(vec3f(1.,.916,.81),vec3f(.90,.92,1.),frame.day);
   let bubbleLight = 1.006+.21*(chop-.5)+.18*(grit-.5)+.18*(cells-.5);
