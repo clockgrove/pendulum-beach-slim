@@ -76,7 +76,7 @@ export class Swash {
         m.phase - this.time * m.omega);
       height += m.amplitude * (c + .22 * (c * c - .5));
     }
-    return .42 * Math.tanh(height / .5);
+    return .215 * Math.tanh(height / .62);
   }
 
   sweep(across, dt) {
@@ -101,12 +101,18 @@ export class Swash {
         const incoming = 2 * gravity * eta / c;
         const boundarySpeed = .5 * (incoming + speed - gravity * (h - still) / c);
         const column = Math.max(0, still + (incoming - boundarySpeed) * c / gravity);
-        mass = boundarySpeed * (boundarySpeed > 0 ? column : h);
+        mass = boundarySpeed * (boundarySpeed > 0 ? still : h);
         momentum = mass * boundarySpeed + .5 * gravity * column * column;
         lateral = mass * (mass > 0 ? 0 : cross);
         this.exchange += dt * dz * mass;
       }
       for (let i = 0; i < count; i++, n += stride) {
+        // A completely dry stencil has no pressure or transport.
+        if (!h && !mass && (i === count - 1 || !state.h[n + stride])) {
+          next.h[n] = un[n] = vn[n] = next.breaking[n] = 0;
+          floor = bed[n + stride];
+          continue;
+        }
         const wall = i === count - 1;
         const k = wall ? n : n + stride;
         const right = state.h[k], other = wall ? -speed : u[k];
