@@ -103,7 +103,9 @@ struct Spray {
   let age = fract((frame.time-base.x*.22+base.y*.06)*.32);
   let reach = smoothstep(.08,.6,rock.height);
   let lift = 4.*age*(1.-age);
-  let radius = min(1.,rock.height);
+  // In the shallows the incoming water column limits the splash,
+  // even when the outcrop stands well above the breaking wave.
+  let radius = min(rock.height,clamp(-3.*bed(base),0.,1.));
   let size = impulse*reach*radius*(1.-rockFade(rock.center));
   let basis = camera();
   let drift = wind*uv.y*(age-.45)*3.2;
