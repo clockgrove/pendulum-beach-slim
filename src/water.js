@@ -10,9 +10,9 @@ fn reflectance(ray: vec3f, n: vec3f) -> f32 {
 }
 
 fn column(color: vec3f, path: f32) -> vec3f {
-  let pass = exp(-path*vec3f(4.8,2.1,1.48));
+  let transmittance = exp(-path*vec3f(4.8,2.1,1.48));
   let scatter = mix(vec3f(.058,.425,.277),vec3f(.032,.179,.32),smoothstep(.25,1.3,path));
-  return sqrt(mix(scatter*scatter,color*color,pass));
+  return sqrt(mix(scatter*scatter,color*color,transmittance));
 }
 
 // The envelope of small moving lenses. Near the boundary of two
