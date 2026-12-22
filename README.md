@@ -90,3 +90,11 @@ The standing view across the beach is `inland`. The other presets are `rocks`, `
 lens and lighting in the same scene. Run `node scripts/beach-studies.mjs` with the GPU service to
 capture the opening view and all five studies into `.gpu-capture/beach/` and check every target.
 Supply space-separated study names to inspect a subset.
+
+## Weather studies
+
+On a machine with the GPU service, run `node scripts/weather.mjs` to check the controls against
+paused links, follow a shadow from sea to sand, and capture the five default views and four
+photographic studies in `.gpu-capture/weather/`. Pass `controls`, `shadows` or one or more
+study names for a subset. The studies use `?t=12&seed=1&study=` followed by `dusk`, `clouds`,
+`overcast` or `wind`. The aerial view looks down through the same cloud layer seen from the beach.
