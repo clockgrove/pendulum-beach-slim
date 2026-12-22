@@ -46,12 +46,21 @@ fn focus(q: vec3f, depth: f32, footprint: f32, direct: f32) -> f32 {
   let slope = ripples(p,.012);
   let uv = (p+.061*slope-.084*windAxis()*frame.time)*12.;
   let warp = vec2f(noise(uv*1.7),noise(uv*1.7+31.));
-  let gap = folds(uv+.28*warp);
-  let width = .038+.032*noise(uv*3.);
+  let lens = uv+.35*warp;
+  let gap = folds(lens);
+  let width = .016+.029*noise(uv*2.);
   let blur = footprint*18.;
   let core = exp(-pow(gap/(width+blur),2.))*width/(width+blur);
   let halo = exp(-gap*9.);
-  return strength*(.49*core+.11*halo);
+  // Small capillaries remain in focus in the last centimetres of wash.
+  var light = .52*core+.106*halo;
+  if (depth<.035 && footprint<.003) {
+    let fine = folds(lens*4.9+warp);
+    let lace = exp(-fine*13.);
+    let thin = (1.-smoothstep(.01,.035,depth))*(1.-smoothstep(.0006,.003,footprint));
+    light = mix(light,light*.42+.36*lace,thin);
+  }
+  return strength*light;
 }
 
 fn shallow(surface: vec3f, ray: vec3f, footprint: f32) -> vec3f {
@@ -67,7 +76,7 @@ fn shallow(surface: vec3f, ray: vec3f, footprint: f32) -> vec3f {
   let direct = saturate((light-.12)/.88);
   let base = sand(q.xz,1.,vec3f(0.),footprint,shade,true);
   let net = focus(q,surface.y-q.y,footprint,direct);
-  let bedLight = max(vec3f(0.),base+vec3f(1.,.915,.72)*net);
+  let bedLight = max(vec3f(0.),base+vec3f(1.,.937,.783)*net);
   let through = column(bedLight,path);
   let reflected = reflect(ray,n);
   let skyLight = sky(reflected,.01);

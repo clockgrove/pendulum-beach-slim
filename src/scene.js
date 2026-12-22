@@ -178,21 +178,23 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   if (p.x < -10.) { return distant(ray); }
   let footprint = min(dist,seaDistance)*pixel;
   let spread = footprint/max(.04,-ray.y);
-  let grain = detail(beach*vec2f(.7,.36));
-  let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
-  let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
-  let light = visibility(o+ray*min(dist,seaDistance),-1);
-  var ground = sand(beach,wet,reflection,spread,light,false);
-  if (dist*pixel<.01 && beach.x>-.6) {
-    ground = scatter(o,ray,dist,dist*pixel,ground,light);
-  }
-  if (beach.x>1.6 || ray.y>=0.) { return ground; }
-
   let edge = .62*sin(t*.91+.34*sin(p.y*1.3)) + .53*(noise(p*.5)-.5)
            + .23*(detail(p*3.)-.5);
   let depth = edge-select(p.x,beach.x,dist<seaDistance);
   let aa = max(.004,footprint*1.1);
-  if (depth < -aa-.12) { return ground; }
+  let dry = beach.x>1.6 || ray.y>=0.;
+  var ground = vec3f(0.);
+  if (dry || depth<aa) {
+    let grain = detail(beach*vec2f(.7,.36));
+    let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
+    let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
+    let light = visibility(o+ray*min(dist,seaDistance),-1);
+    ground = sand(beach,wet,reflection,spread,light,false);
+    if (dist*pixel<.01 && beach.x>-.6) {
+      ground = scatter(o,ray,dist,dist*pixel,ground,light);
+    }
+    if (dry || depth < -aa-.12) { return ground; }
+  }
   // The run-up follows the beach slope until it joins still water.
   let height = mix(bed(p)+bedSlope*max(0.,depth),0.,smoothstep(.1,1.8,depth));
   let surface = o+ray*min(dist,seaDistance-height/max(.18,-ray.y));
@@ -211,7 +213,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let foam = smoothstep(.47,.69,lace+.65*(turbulence-.43));
   let rim = 1.-smoothstep(.008,.046+aa,abs(depth+.055*(lace-.5)));
   let trail = exp(-abs(depth)*2.9)*smoothstep(-aa,aa,depth);
-  let bubbles = max(rim*.82,foam*trail+breaker*(.36+.62*foam));
+  let bubbles = max(rim*.82,foam*trail*mix(1.,.44,frame.day)+breaker*(.36+.62*foam));
   color = mix(color,vec3f(.96,.87,.754)*(.73+lace*.34),
               min(1.,bubbles)*(1.-smoothstep(.07,.59,footprint)));
   return color;
