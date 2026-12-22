@@ -2,9 +2,9 @@ export const ground = /* wgsl */ `
 // Start above all relief. Advance by the clearance divided by an upper
 // bound on approach speed, so grazing rays meet the near face of a crest.
 fn sandDistance(o: vec3f, ray: vec3f) -> f32 {
-  let slope = .055*ray.x-ray.y;
+  let slope = bedSlope*ray.x-ray.y;
   if (slope <= 0.) { return 1e5; }
-  let y = o.y-.055*o.x;
+  let y = o.y-bedSlope*o.x;
   let plane = y/slope;
   if (plane > 45.) { return plane; }
   var t = max(0.,(y-.032)/slope);
@@ -21,7 +21,7 @@ fn sandDistance(o: vec3f, ray: vec3f) -> f32 {
 fn sandNormal(p: vec2f, pixel: f32) -> vec3f {
   let dx = vec2f(.002,0);
   let n = vec3f(bed(p-dx)-bed(p+dx),.004,bed(p-dx.yx)-bed(p+dx.yx));
-  return normalize(mix(n/.004,vec3f(-.055,1,0),smoothstep(.014,.07,pixel)));
+  return normalize(mix(n/.004,vec3f(-bedSlope,1,0),smoothstep(.014,.07,pixel)));
 }
 
 fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32) -> vec3f {

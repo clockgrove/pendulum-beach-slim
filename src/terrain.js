@@ -1,24 +1,40 @@
 // Metres. x runs up the beach, z along the strand, y=0 is still water.
-// Use the same phase function in the renderer and in CPU water queries.
-const phase = (x, z) => 36 * x + 2.2 * z + 2.4 * Math.sin(2.7 * x + 1.8 * z) +
-  1.8 * Math.sin(4.1 * x - 3.8 * z) + .32 * Math.sin(9 * x + 10 * z);
+const slope = .055;
 
-export function bedHeight(x, z) {
-  const a = phase(x, z);
-  const strength = Math.max(0, Math.min(1, (x - .6) * .38));
-  return .055 * x + .014 * Math.sin(.86 * x + 1.33 * z) +
-    .009 * Math.sin(2.1 * x - .8 * z) +
-    (.001 + .006 * strength) * (Math.sin(a) - .22 * Math.sin(2 * a));
+// Evaluate the same profile with numbers for water and expressions for WGSL.
+function profile(x, z, { sum, mul, sin, saturate }) {
+  const wave = (amplitude, across, along) =>
+    mul(amplitude, sin(sum(mul(across, x), mul(along, z))));
+  const phase = sum(mul(36, x), mul(2.2, z), wave(2.4, 2.7, 1.8),
+    wave(1.8, 4.1, -3.8), wave(.32, 9, 10));
+  const strength = saturate(mul(sum(x, -.6), .38));
+  const ripples = mul(sum(.001, mul(.006, strength)),
+    sum(sin(phase), mul(-.22, sin(mul(2, phase)))));
+  return sum(mul(slope, x), wave(.014, .86, 1.33), wave(.009, 2.1, -.8), ripples);
 }
 
+const numbers = {
+  sum: (...terms) => terms.reduce((a, b) => a + b),
+  mul: (a, b) => a * b,
+  sin: Math.sin,
+  saturate: a => Math.max(0, Math.min(1, a)),
+};
+
+export function bedHeight(x, z) {
+  return profile(x, z, numbers);
+}
+
+const expression = profile("p.x", "p.y", {
+  sum: (...terms) => `(${terms.join(" + ")})`,
+  mul: (a, b) => `(${a} * ${b})`,
+  sin: a => `sin(${a})`,
+  saturate: a => `saturate(${a})`,
+});
+
 export const bedShader = /* wgsl */ `
+const bedSlope = ${slope};
 fn bed(p: vec2f) -> f32 {
-  let x = p.x;
-  let z = p.y;
-  let a = 36.*x + 2.2*z + 2.4*sin(2.7*x+1.8*z) +
-    1.8*sin(4.1*x-3.8*z) + .32*sin(9.*x+10.*z);
-  return .055*x + .014*sin(.86*x+1.33*z) + .009*sin(2.1*x-.8*z) +
-    (.001+.006*saturate((x-.6)*.38))*(sin(a)-.22*sin(2.*a));
+  return ${expression};
 }
 `;
 

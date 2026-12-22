@@ -175,7 +175,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let ray = normalize(forward+s.x*right+s.y*cross(forward,right));
   let pixel = 1./focal;
   var color = sky(ray,pixel);
-  let horizon = .055*max(ray.x,0.);
+  let horizon = bedSlope*max(ray.x,0.);
   let o = vec3f(frame.across,frame.eye,frame.along);
   let dist = sandDistance(o,ray);
   if (ray.y < horizon+pixel) {
