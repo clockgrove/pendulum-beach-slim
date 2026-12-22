@@ -121,9 +121,9 @@ struct Spray {
   let opacity = smoothstep(-.19,.055,body)*smoothstep(.12,.3,age)*
     (1.-smoothstep(.46,.73,age))*smoothstep(0.,.09,uv.y);
   let sunward = dot(camera()[0],sunlight());
-  let amber = vec3f(1.,.865,.586);
+  let amber = vec3f(1.,.865,.625);
   let light = mix(vec3f(.73,.81,.95),amber,beam()*saturate(.68+sunward*uv.x));
-  let color = light*(.71+.27*mist+.22*drops)*cloudLight(v.anchor);
+  let color = light*(.742+.27*mist+.22*drops)*cloudLight(v.anchor);
   return vec4f(surfaceLight(color)*frame.exposure,opacity);
 }
 `;
