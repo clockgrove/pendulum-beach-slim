@@ -2,6 +2,7 @@ import { bedShader } from "./terrain.js";
 import { ground } from "./ground.js";
 import { stone } from "./stone.js";
 import { scatter } from "./scatter.js";
+import { surf } from "./surf.js";
 import { ocean } from "./sea.js";
 
 export const depthFormat = "depth32float";
@@ -27,6 +28,7 @@ struct Frame {
   wind: f32, angle: f32, sectors: f32, rings: f32,
   across: f32, seed: f32, day: f32, count: f32,
   studySun: vec3f, exposure: f32,
+  z0: f32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -166,10 +168,10 @@ fn distant(ray: vec3f) -> vec3f {
   return vec3f(.36,.41,.47)+gold*path*.81+distanceTexture;
 }
 
+${surf}
 ${ocean}
 
 fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
-  let t = frame.time;
   let beach = o.xz+ray.xz*dist;
   let seaDistance = o.y/max(.0001,-ray.y);
   let p = o.xz+ray.xz*seaDistance;
@@ -184,12 +186,15 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   if (dist*pixel<.01 && beach.x>-.6) {
     ground = scatter(o,ray,dist,dist*pixel,ground,light);
   }
-  if (beach.x>1.6 || ray.y>=0.) { return ground; }
+  // Under diffuse skies the wet grains lose their warm specular streak.
+  let matte = vec3f(.58,.52,.484) + .085*(grain-.5) +
+    .13*(noise(beach*610.)-.5) + .05*(detail(beach*39.)-.5);
+  ground = mix(ground,matte,frame.day*wet);
+  if (beach.x>7. || ray.y>=0.) { return ground; }
 
-  let edge = .62*sin(t*.91+.34*sin(p.y*1.3)) + .53*(noise(p*.5)-.5)
-           + .23*(detail(p*3.)-.5);
-  let depth = edge-select(p.x,beach.x,dist<seaDistance);
-  let aa = max(.004,footprint*1.1);
+  let q = mix(beach,p,smoothstep(.1,1.,-beach.x));
+  let sample = water(q);
+  let depth = sample.x;
   let slopes = ripples(origin()+ray.xz*seaDistance,spread);
   var sea = lighting(ray,slopes,0.,spread);
   if (frame.studySun.y > 0.) {
@@ -203,23 +208,13 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
     sea += vec3f(1.,.58,.16)*(lane*(.48+facing*.69)+sparkle*1.65);
   }
   sea = mix(sea,distant(ray),smoothstep(40.,120.,seaDistance/frame.eye))*(.51+.49*light);
-  let sheet = mix(ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),saturate(dot(ray,sun))), sea, smoothstep(.0,2.3,depth));
-  var color = mix(ground,sheet,smoothstep(-aa,aa,depth));
-
-  // Broken wave crests run obliquely into the thin leading edge.
-  let turbulence = detail(p*vec2f(1.65,1.)-vec2f(t*.28,0.));
-  let phase = p.x*.97-t*1.12 + .09*p.y + 3.6*turbulence + .64*sin(.37*p.y);
-  let breaker = smoothstep(.73,1.,cos(phase)) * smoothstep(1.,4.,depth)
-              * (1.-smoothstep(8.,18.,depth));
-  let froth = p*vec2f(22.,15.) - vec2f(t*.57,t*.14);
-  let lace = mix(detail(froth),.5,smoothstep(.006,.066,spread));
-  let foam = smoothstep(.47,.69,lace+.65*(turbulence-.43));
-  let rim = 1.-smoothstep(.008,.046+aa,abs(depth+.055*(lace-.5)));
-  let trail = exp(-abs(depth)*2.9)*smoothstep(-aa,aa,depth);
-  let bubbles = max(rim*.82,foam*trail+breaker*(.36+.62*foam));
-  color = mix(color,vec3f(.96,.87,.754)*(.73+lace*.34),
-              min(1.,bubbles)*(1.-smoothstep(.07,.59,footprint)));
-  return color;
+  let shallow = ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),saturate(dot(ray,sun)));
+  let ripple = gradient(q*vec2f(21.,9.) - sample.yz*frame.time*.2);
+  let diffuse = mix(matte*.93,vec3f(.338,.346,.322),smoothstep(.004,.052,depth))
+    + .038*ripple.x + .082*(detail(q*4.)-.5);
+  let film = mix(mix(shallow,diffuse,frame.day),sea,smoothstep(.067,.18,depth));
+  let background = mix(ground,sea,1.-smoothstep(-.6,.04,q.x));
+  return mix(background,wash(q,sample,film,ground,spread,light),localWater(q));
 }
 
 struct ShorePixel {
@@ -250,7 +245,15 @@ struct ShorePixel {
     let q = o+hit.x*ray;
     if (q.y>-.19) {
       solidDistance = hit.x;
-      let rock = rockColor(q,ray,i32(hit.y),hit.x*pixel);
+      var rock = rockColor(q,ray,i32(hit.y),hit.x*pixel);
+      let runoff = water(q.xz);
+      let flow = length(runoff.yz);
+      let rivulet = detail(q.xz*vec2f(27.,19.) + q.y*4. + frame.time*flow);
+      let pouring = smoothstep(.001,.015,runoff.x)*smoothstep(.04,.66,flow)
+        * localWater(q.xz);
+      let sheen = mix(vec3f(.42,.45,.46),vec3f(.96,.87,.77),
+        smoothstep(.4,.78,rivulet+.29*runoff.w));
+      rock = mix(rock,sheen,pouring*(.18+.76*rivulet));
       // Absorb light through the shallow sheet down to the submerged foot.
       let transmittance = exp(14.*min(0.,q.y)/max(.2,-ray.y));
       color = mix(color,rock,(1.-rockFade(rocks[u32(hit.y)].center))*transmittance);

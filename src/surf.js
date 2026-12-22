@@ -1,0 +1,57 @@
+import { grid } from "./swash.js";
+
+export const surf = /* wgsl */ `
+@group(0) @binding(2) var<storage,read> swash: array<vec4f>;
+
+fn water(p: vec2f) -> vec4f {
+  let cell = vec2f(${grid.dx},${grid.dz});
+  let start = vec2f(${grid.x0},frame.z0);
+  let q = clamp((p-start)/cell, vec2f(0.), vec2f(${grid.width - 1.001},${grid.rows - 1.001}));
+  let i = u32(q.y)*${grid.width}u + u32(q.x);
+  let j = i + ${grid.width}u;
+  let f = fract(q);
+  return mix(mix(swash[i],swash[i+1u],f.x),mix(swash[j],swash[j+1u],f.x),f.y);
+}
+
+fn localWater(p: vec2f) -> f32 {
+  return smoothstep(-9.45,-6.,p.x)*(1.-smoothstep(11.,15.,abs(p.y-frame.along)));
+}
+
+// Two overlapping cycles of advection keep local shear from stretching
+// the froth indefinitely. Follow the measured current in both directions.
+fn lace(p: vec2f, velocity: vec2f) -> f32 {
+  let phase = fract(frame.time*1.35);
+  let a = p - velocity*(phase-.5)*.74;
+  let b = p - velocity*(fract(phase+.5)-.5)*.74;
+  let scale = vec2f(17.,23.);
+  return mix(detail(a*scale + gradient(a*31.)*.32),
+             detail(b*scale + gradient(b*31.)*.32),abs(phase*2.-1.));
+}
+
+fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
+        footprint: f32, light: f32) -> vec3f {
+  let flow = sample.yz;
+  let grit = noise(p*810.);
+  let swirl = detail(p*vec2f(6.,4.)-frame.time*.23);
+  let chop = detail(p*vec2f(19.,13.)+swirl*2.);
+  // Reconstruct the millimetre-deep contact line. Small variations in
+  // grain height scallop the wet/dry contour below the grid spacing.
+  let d = sample.x - .004 + .0038*(swirl-.5) + .0018*(chop-.5) + .0006*(grit-.5);
+  let aa = .00024 + min(.004,footprint*.08);
+  let wet = smoothstep(-aa,aa,d);
+  let aeration = sample.w;
+  let rush = smoothstep(-.24,.35,flow.x);
+  let rim = 1.-smoothstep(.0016,.00255+aa,abs(d-.0018));
+  let cells = lace(p,flow);
+  let thin = 1.-smoothstep(.018,.038,d);
+  let density = .11*thin + .34*(swirl-.5) + .11*(chop-.5);
+  let web = smoothstep(.49,.56,cells+density+.15*(grit-.5));
+  let raft = web*(1.-smoothstep(.02,.053,d))*(.28+.72*rush);
+  let white = smoothstep(.1,.64,aeration) * smoothstep(.24,.61,cells+.22*aeration);
+  let bubbles = max(rim*(.36+.64*rush),max(raft,white)*wet);
+  let diffuse = mix(vec3f(1.,.916,.81),vec3f(.89,.91,.99),frame.day);
+  let bubbleLight = .98+.21*(chop-.5)+.26*(grit-.5)+.18*(cells-.5);
+  let tint = diffuse*bubbleLight*(.51+.49*light);
+  return mix(mix(ground,film,wet),tint,bubbles);
+}
+`;

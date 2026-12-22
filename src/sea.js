@@ -110,7 +110,17 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let near = mix(smoothstep(.12,2.4,radius),1.,smoothstep(.4,1.65,frame.eye));
   let lift = smoothstep(1.,10.,-p.x)*far*near;
   let group = noise(p*.23-windAxis()*.61*frame.time);
-  let w = waves(p,radius)*lift*(1.+.18*(group-.5));
+  var w = waves(p,radius)*lift*(1.+.18*(group-.5));
+  let world = p-vec2f(0.,frame.seed*7.31);
+  let shoal = localWater(world);
+  if (shoal>0.) {
+    let d = water(world);
+    let dx = vec2f(.15,0.);
+    let slope = vec2f(water(world+dx).x-water(world-dx).x,
+                      water(world+dx.yx).x-water(world-dx.yx).x)/.3;
+    let surface = vec4f((d.x+bedSlope*p.x)*near, slope+vec2f(bedSlope,0.),d.w*.31);
+    w = mix(w,surface,shoal);
+  }
   var v: Surface;
   v.offset = vec3f(delta.x,w.x-frame.eye,delta.y);
   v.slope = w.yz;
@@ -242,6 +252,13 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let froth = smoothstep(.36,1.,breaking)*smoothstep(11.,17.,frame.wind);
   let caps = max(froth*white*.78,crest);
   color = mix(color,foam,caps*(1.-far));
+  let world = p-vec2f(0.,frame.seed*7.31);
+  let shoal = localWater(world);
+  if (shoal>0.) {
+    let d = water(world);
+    let foamCover = smoothstep(.08,.58,d.w)*smoothstep(.18,.64,lace(world,d.yz)+.21*d.w);
+    color = mix(color,vec3f(1.,.917,.81)*foamLight,foamCover*shoal);
+  }
   color = mix(color,distant(ray),mix(.46*haze,1.,far));
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,1./focal());

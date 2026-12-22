@@ -2,6 +2,7 @@ import { cameraControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { createDepthTarget, depthFormat, scene } from "./scene.js";
 import { rocksNear } from "./terrain.js";
+import { Swash } from "./swash.js";
 import { views } from "./views.js";
 import { conditions, grid } from "./sea.js";
 
@@ -64,25 +65,33 @@ async function start() {
     },
   });
   const uniform = device.createBuffer({
-    size: 96,
+    size: 112,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const rockBuffer = device.createBuffer({
     size: 80 * 32,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
+  const startTime = frozen ? Math.min(-7, Number(params.get("t")) - 1) : -7;
+  const swash = new Swash(weather, (preset.z ?? 0) + (offset - 1) * 7.31,
+    frozen ? Math.max(startTime, Number(params.get("t")) - 22) : startTime);
+  const waterBuffer = device.createBuffer({
+    size: swash.frame.byteLength,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  const waterEntry = { binding: 2, resource: { buffer: waterBuffer } };
   let section, count = 0;
   const group = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: uniform } },
-      { binding: 1, resource: { buffer: rockBuffer } },
+      { binding: 1, resource: { buffer: rockBuffer } }, waterEntry,
     ],
   });
 
   const seaGroup = device.createBindGroup({
     layout: ocean.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniform } }],
+    entries: [{ binding: 0, resource: { buffer: uniform } }, waterEntry],
   });
 
   function drawSea(pass, sectors, rings) {
@@ -93,6 +102,7 @@ async function start() {
 
   function uniforms(width, height, seconds, view) {
     const along = (preset.z ?? 0) + view.z + (offset - 1) * 7.31;
+    swash.follow(along);
     const next = Math.round(along / 4) * 4;
     if (!benchmark && section !== next) {
       section = next;
@@ -114,7 +124,7 @@ async function start() {
       x, zoom, weather.sun, weather.light,
       weather.wind, weather.angle, ...grid(width, height),
       x, 1, preset.daylight ?? 0, count,
-      ...sun, preset.exposure ?? 1]);
+      ...sun, preset.exposure ?? 1, swash.z0, 0, 0, 0]);
   }
 
   if (benchmark) {
@@ -196,6 +206,9 @@ async function start() {
         depth = createDepthTarget(device, width, height);
       }
       previousData = data;
+      swash.advance(seconds - swash.time);
+      device.queue.writeBuffer(waterBuffer, 0, swash.snapshot());
+      window.beachSwash = swash;
       device.queue.writeBuffer(uniform, 0, data);
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({
