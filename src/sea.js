@@ -50,7 +50,7 @@ fn intensity() -> f32 {
 
 // Superpose deep-water modes (omega² = g k). A phase-locked second
 // harmonic sharpens peaks. Different bearings and wavelengths let groups
-// build and disperse without translating or repeating a patch of ocean.
+// build and disperse without translating or repeating a foamGroup of ocean.
 fn waves(p: vec2f, radius: f32) -> vec4f {
   let wind = windAxis();
   let side = vec2f(-wind.y,wind.x);
@@ -201,9 +201,9 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     let body = mix(vec3f(.195,.224,.112),vec3f(.386,.431,.148),thickness);
     color = mix(color,body*(.48+.81*curl+.14*white),transmission*.966);
   }
-  let patch = detail(flow*.39);
+  let foamGroup = detail(flow*.39);
   let breaking = v.swell+.32*dot(-v.slope,windAxis())+
-    .54*(curl-.5)+.29*(turbulence-.5)+.76*(patch-.5);
+    .54*(curl-.5)+.29*(turbulence-.5)+.76*(foamGroup-.5);
   let crest = smoothstep(1.141,1.34,breaking+.62*smoothstep(10.,17.,frame.wind))*smoothstep(7.,14.,frame.wind);
   let bubbles = noise(flow*32.+3.*turbulence);
   let foam = vec3f(1.,.985,.924)*(.703+.165*white+.095*bubbles+.085*curl);
