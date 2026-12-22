@@ -13,6 +13,10 @@ or HTTPS and open `index.html` in a WebGPU browser. No build step is needed.
 
 - Drag to look, or use the arrow keys. Hold **W** or **S**, or press and hold the on-screen arrows, to
   walk up or down the beach. **C** or the Crouch button toggles between standing and the waterline.
+- Open **Weather** to lower the sun, change cloud cover or set wind speed. These also work
+  while paused. Try [scattered clouds](index.html?clouds=scattered&wind=12) or
+  [dusk](index.html?sun=0). `sun` runs from 0 (dusk) to 1 (golden hour). `clouds` takes
+  `clear`, `scattered` or `overcast`. Wind is in metres per second.
 - The bottom-right menu shows the current quality and the measured frame rate and mean frame interval
   over the last half second. High, Medium and Low render the same scene at 100%, 75% and 50% of native
   dimensions, limited by the adapter. Select Auto to resume tuning.
@@ -60,7 +64,9 @@ Wind speed is in m/s (0–25). Direction is the heading the waves travel in degr
 shoreward (+x) towards negative z. Wind changes the wave spectrum, small facet slopes and
 breaking, with a little residual swell in a lull. The default is 6 m/s towards 8°.
 `view=glitter`, `view=swell` and `view=storm` set cameras, lighting and wind for the
-[photographic studies](docs/LOOK.md). Omit `t` for motion. Add `clean` to hide the controls.
+[photographic studies](docs/LOOK.md). Glitter starts with scattered clouds and storm starts
+overcast. Use the Weather panel or `clouds=clear` to open either sky.
+Omit `t` for motion. Add `clean` to hide the controls.
 
 On the GPU capture machine, run the following with a new output directory.
 
@@ -137,6 +143,14 @@ Cell (i, j) lies at (x0 + i × dx, z0 + j × dz) metres. At offset
 and alongshore velocities in m/s, and breaking intensity from 0 to 1. The WebGPU
 renderer uses this same data. Read it synchronously or copy it before the next frame.
 `time` is in seconds, and `width` and `rows` bound the grid.
+
+## Weather studies
+
+On a machine with the GPU service, run `node scripts/weather.mjs` to check the controls against
+paused links, follow a shadow from sea to sand, and capture the five default views and four
+photographic studies in `.gpu-capture/weather/`. Pass `controls`, `shadows` or one or more
+study names for a subset. The studies use `?t=12&seed=1&study=` followed by `dusk`, `clouds`,
+`overcast` or `wind`. The aerial view looks down through the same cloud layer seen from the beach.
 
 ## Backwash and drainage
 

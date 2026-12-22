@@ -81,7 +81,7 @@ fn shallow(surface: vec3f, ray: vec3f, footprint: f32) -> vec3f {
   let path = max(0.,sandDistance(surface,bent));
   let q = surface+path*bent;
   let light = rockLight(q,-1);
-  let shade = mix(light,1.,frame.day*.64);
+  let shade = diffuseVisibility(light);
   let sandColor = sand(q.xz,1.,vec3f(0.),footprint,shade,true);
   // Clip against the viewer, since a pebble can stand taller than the film.
   let eye = vec3f(frame.across,frame.eye,frame.along);

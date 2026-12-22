@@ -3,6 +3,22 @@ import { bedHeight } from "./terrain.js";
 // Position (metres), orientation (radians), focal length in frame heights,
 // direction to the sun, diffuse daylight fraction and exposure.
 export const views = {
+  dusk: {
+    x: -92, y: 2.2, z: 0, yaw: -Math.PI / 2, pitch: .032, focal: 1.12,
+    sun: [-1, .072, 0], heightFraction: .14, wind: 4,
+  },
+  clouds: {
+    x: -2980, y: 272, z: -2384, yaw: -Math.PI / 2, pitch: -.43, focal: 1.19,
+    sun: [-.46, .89, -.3], clouds: "scattered",
+  },
+  overcast: {
+    x: -5, y: .48, z: -7.31, yaw: -Math.PI / 2, pitch: .034, focal: 1.55,
+    sun: [-1, .21, .2], clouds: "overcast", wind: 9,
+  },
+  wind: {
+    x: .38, y: 2.3, z: 20.2, yaw: Math.PI + .136, pitch: -.31, focal: 1.37,
+    sun: [-.94, .32, -.16], clouds: "scattered", wind: 18,
+  },
   foam: {
     x: 1.931, y: .86, z: -.4, yaw: -1.23, pitch: -.84, focal: 1.48, followGround: true,
     sun: [-.45, .83, .32], daylight: 1,

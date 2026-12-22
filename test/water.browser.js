@@ -6,7 +6,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { once } from "node:events";
-import { scene } from "../src/scene.js";
+import { frameBytes, scene } from "../src/scene.js";
 import { rocksNear } from "../src/terrain.js";
 
 // Sample the real shader before foam, dither and display clamping. The two
@@ -51,6 +51,11 @@ fn sheetProbe(row: u32, i: u32) {
   let path = sandDistance(surface,bent);
   let q = surface+path*bent;
   let light = rockLight(q,-1);
+  let index = 9u+row*64u+i;
+  if (row==2u && frame.clouds==2.) {
+    samples[index] = vec4f(actual,light);
+    return;
+  }
   let shade = mix(light,1.,frame.day*.64);
   let sandColor = sand(q.xz,1.,vec3f(0.),footprint,shade,true);
   let diffuse = frame.day*(1.-smoothstep(0.,.023,surface.y-q.y));
@@ -61,7 +66,6 @@ fn sheetProbe(row: u32, i: u32) {
   }
   let plain = base+diffuse*vec3f(.075,.093,.16)*shade;
   let expected = interfaceLight(ray,n,column(plain,path),directSun(light));
-  let index = 9u+row*64u+i;
   if (row==1u) {
     samples[index] = vec4f(actual,distance(actual,expected));
   } else if (row==4u) {
@@ -99,7 +103,7 @@ fn sheetProbe(row: u32, i: u32) {
 }
 `;
 
-async function run(code, rock) {
+async function run(code, rock, frameBytes) {
   // Use Chromium's software adapter even on runners without a system Vulkan driver.
   const adapter = await navigator.gpu.requestAdapter({ forceFallbackAdapter: true });
   if (!adapter) throw new Error("WebGPU could not provide a SwiftShader adapter");
@@ -110,7 +114,7 @@ async function run(code, rock) {
   });
   const size = (9 + 5 * 64) * 16;
   const buffer = (size, usage) => device.createBuffer({ size, usage });
-  const frame = buffer(112, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+  const frame = buffer(frameBytes, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
   const rocks = buffer(32, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
   device.queue.writeBuffer(rocks, 0, new Float32Array(rock));
   const output = buffer(size, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
@@ -120,12 +124,13 @@ async function run(code, rock) {
     entries: [frame, rocks, output].map((buffer, binding) => ({ binding, resource: { buffer } })),
   });
   const rows = [];
-  for (const [time, count] of [[12, 1], [12.2, 1], [12, 0], [12.2, 0], [1.7, 0]]) {
+  for (const [time, count, clouds = 0] of [[12, 1], [12.2, 1], [12, 0], [12.2, 0], [1.7, 0], [12, 1, 2], [12, 0, 2]]) {
     const pebble = time === 1.7;
     device.queue.writeBuffer(frame, 0, new Float32Array([
       320, 180, time, 1, 0, 0, .22, 4, -.96, 1, 0, 0,
       6, .14, 144, 68, pebble ? .537 : -.96, 1, pebble ? 0 : .55, count,
       0, pebble ? .072 : .22, pebble ? 1 : -1, 1,
+      1, clouds, time * 6, 0,
     ]));
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
@@ -155,7 +160,7 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
     } else {
       res.setHeader("content-type", "text/html");
       res.end(`<!doctype html><script>
-        (${run})(${JSON.stringify(probes)},${JSON.stringify(rock)})
+        (${run})(${JSON.stringify(probes)},${JSON.stringify(rock)},${frameBytes})
           .then(JSON.stringify, error => error.stack || error.message)
           .then(body => fetch("/", { method: "POST", body }))
       </script>`);
@@ -184,7 +189,7 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
 
   const response = await result.promise;
   assert.ok(response.startsWith("["), response + "\n" + log);
-  const [a, b, litA, litB, pebble] = JSON.parse(response);
+  const [a, b, litA, litB, pebble, greyRock, greyOpen] = JSON.parse(response);
   const close = (v, expected, tolerance) => assert.ok(Math.abs(v - expected) < tolerance, v + " vs " + expected);
   close(a[0], .8 / 1.333, .0001);
   close(a[1], -Math.sqrt(1 - (.8 / 1.333) ** 2), .0001);
@@ -225,6 +230,12 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
       assert.ok(Math.max(...excess.map(Math.abs)) < .002, "only unfocused bed light in shadow");
     }
     assert.ok(Math.max(...strip(lit, 0, 2)) > .1, "focused light reaches the visible bed");
+  }
+  assert.ok(Math.max(...strip(greyRock, 3, 2)) < 1, "rock still blocks the sun direction");
+  assert.deepEqual(strip(greyOpen, 3, 2), Array(64).fill(1), "unobstructed overcast transect");
+  for (const channel of [0, 1, 2]) {
+    assert.deepEqual(strip(greyRock, channel, 2), strip(greyOpen, channel, 2),
+      "overcast light leaves no directional rock shadow on submerged sand");
   }
   assert.deepEqual(strip(pebble, 3, 4), Array(64).fill(1), "no outcrop at the pebble shadow");
   assert.ok(Math.max(...strip(pebble, 1, 4)) <= .491, "sand in full pebble shadow");

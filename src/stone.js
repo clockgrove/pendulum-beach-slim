@@ -61,7 +61,7 @@ fn rockHit(o: vec3f, ray: vec3f, limit: f32) -> vec2f {
 const shadowFloor = .12;
 
 fn directSun(light: f32) -> f32 {
-  return saturate((light-shadowFloor)/(1.-shadowFloor));
+  return beam()*saturate((light-shadowFloor)/(1.-shadowFloor));
 }
 
 // Project the finite solar disc into each blocker's local coordinates.
@@ -85,7 +85,7 @@ fn rockLight(p: vec3f, receiver: i32) -> f32 {
 }
 
 fn visibility(p: vec3f, receiver: i32) -> f32 {
-  return mix(rockLight(p,receiver),1.,frame.day*.64);
+  return diffuseVisibility(rockLight(p,receiver));
 }
 
 fn colony(p: vec2f, base: vec3f, light: f32) -> vec3f {
@@ -152,7 +152,7 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   let facet = detail(uv*21.);
   let bump = vec3f(facet-.5,grain-.5,noise(uv*51.)-.5);
   let normal = normalize(normalize(n/rock.radius)+bump*.83);
-  let sunlit = max(0.,dot(normal,sun));
+  let sunlit = mix(.24,max(0.,dot(normal,sun)),beam());
   let shade = visibility(p,index);
   // Fit the tidal succession between the visible foot and the solid crest.
   // Keep the upper limit fixed on tall outcrops and texture sizes in metres.
@@ -170,12 +170,12 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   let fresnel = pow(1.-saturate(dot(normal,-ray)),3.);
   let sheen = pow(saturate(dot(reflect(ray,normal),sun)),21.);
   let rim = 1.-smoothstep(.24,.52,dot(normalize(q/rock.radius),-ray));
-  var color = albedo*texture*(vec3f(.29,.28,.30)+normal.y*.12+sunlit*shade*gold*1.56);
-  color += (.30*fresnel*vec3f(.83,.85,.97)+vec3f(1.,.81,.62)*sheen*1.57*shade)*(1.-.52*dry);
+  var color = albedo*texture*(vec3f(.29,.28,.30)+normal.y*.12+sunlit*shade*mix(vec3f(.84),gold,beam())*1.56);
+  color += (.30*fresnel*vec3f(.83,.85,.97)+vec3f(1.,.81,.62)*sheen*beam()*1.57*shade)*(1.-.52*dry);
   // The seaward shoulders catch the sky most strongly. Break up
   // their reflection where the dry, grainy surface scatters light.
   let backlit = smoothstep(.72,.865,dot(ray,sun));
-  color += vec3f(.49,.455,.414)*rim*shade*max(0.,q.y)*(.76+.5*facet)*
+  color += vec3f(.49,.455,.414)*rim*beam()*shade*max(0.,q.y)*(.76+.5*facet)*
     mix(.13+.55*fracture,1.,backlit);
   color += chalk*vec3f(.108,.094,.075)*(.52+.48*shade)*smoothstep(.22,.68,tide);
   color /= 1.+.44*max(color-.43,vec3f(0.));
@@ -194,6 +194,10 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
     let coverage = smoothstep(.04,.35,detail(uv*9.)+.42*(facet-.5));
     color = mix(color,mix(crust,film,belt),band*coverage);
   }
-  return color;
+  // Spray wets the lower ledges, darkening the mineral beneath a
+  // film that reflects the cool sky on the shaded side.
+  let spray = smoothstep(8.,16.,frame.wind)*(1.-dry);
+  let skylight = vec3f(.006,.037,.084)*(1.-sunlit);
+  return color*(1.-.26*spray)+skylight*spray;
 }
 `;

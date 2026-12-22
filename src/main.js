@@ -1,19 +1,19 @@
-import { cameraControls } from "./controls.js";
+import { cameraControls, weatherControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
-import { createDepthTarget, depthFormat, scene } from "./scene.js";
+import { createDepthTarget, depthFormat, frameBytes, scene } from "./scene.js";
 import { rocksNear } from "./terrain.js";
 import { Swash, grid as swashGrid } from "./swash.js";
 import { eyeHeight, views } from "./views.js";
-import { conditions, grid } from "./sea.js";
+import { cloudModes, conditions, grid, incomingModes } from "./sea.js";
 
 const canvas = document.querySelector("canvas");
 const message = document.querySelector("p");
-const select = document.querySelector("select");
+const select = document.querySelector(".quality select");
 const timing = document.querySelector("#timing");
 const params = new URLSearchParams(location.search);
 const study = params.get("study");
 const preset = Object.hasOwn(views, study) ? views[study] : {};
-const weather = conditions(params);
+const weather = conditions(params, preset);
 const benchmark = params.has("seaCost");
 const frozen = params.has("t") && Number.isFinite(Number(params.get("t")));
 // Fold large integers into a small offset before conversion to shader floats.
@@ -50,22 +50,24 @@ async function start() {
     depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "always" },
     fragment: { module, entryPoint: "fragment", targets: [{ format }] },
   });
-  const ocean = await device.createRenderPipelineAsync({
+  const translucent = (vertex, fragment) => device.createRenderPipelineAsync({
     layout: "auto",
-    vertex: { module, entryPoint: "seaVertex" },
+    vertex: { module, entryPoint: vertex },
     // Test against the shore but keep the waves blending from far to near.
     depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: "greater" },
     primitive: { topology: "triangle-strip" },
     fragment: {
-      module, entryPoint: "seaFragment",
+      module, entryPoint: fragment,
       targets: [{ format, blend: {
         color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
         alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
       } }],
     },
   });
+  const ocean = await translucent("seaVertex", "seaFragment");
+  const spray = await translucent("sprayVertex", "sprayFragment");
   const uniform = device.createBuffer({
-    size: 112,
+    size: frameBytes,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const rockBuffer = device.createBuffer({
@@ -73,21 +75,24 @@ async function start() {
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
   const bookmark = frozen ? Number(params.get("t")) : 0;
-  const swash = Swash.playback(weather, (preset.z ?? 0) + (offset - 1) * 7.31, bookmark);
+  let swash = Swash.playback(weather, (preset.z ?? 0) + (offset - 1) * 7.31, bookmark);
+  let swashWind = weather.wind;
   const waterBuffer = device.createBuffer({
     size: swash.upload.byteLength,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
   const waterEntry = { binding: 2, resource: { buffer: waterBuffer } };
   let section, rocks = [];
-  const group = device.createBindGroup({
+  const rockGroup = (pipeline, ...extra) => device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: uniform } },
-      { binding: 1, resource: { buffer: rockBuffer } }, waterEntry,
+      { binding: 1, resource: { buffer: rockBuffer } }, ...extra,
     ],
   });
 
+  const group = rockGroup(pipeline, waterEntry);
+  const sprayGroup = rockGroup(spray);
   const seaGroup = device.createBindGroup({
     layout: ocean.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: uniform } }, waterEntry],
@@ -99,6 +104,7 @@ async function start() {
     pass.draw(2 * (sectors + 1), rings);
   }
 
+  let travel = 0;
   function uniforms(width, height, seconds, view, dt) {
     const along = swash.follow((preset.z ?? 0) + view.z + (offset - 1) * 7.31, dt);
     const next = Math.round(along / 4) * 4;
@@ -121,7 +127,10 @@ async function start() {
       x, zoom, weather.sun, weather.light,
       weather.wind, weather.angle, ...grid(width, height),
       x, 1, preset.daylight ?? 0, rocks.length,
-      ...sun, preset.exposure ?? 1, swash.z0, preset.haze ?? 0, 0, 0]);
+      ...sun, preset.exposure ?? 1,
+      weather.heightFraction, cloudModes.indexOf(weather.clouds),
+      frozen || benchmark ? seconds * weather.wind : travel, swash.z0,
+      preset.haze ?? 0, 0, 0, 0]);
   }
 
   if (benchmark) {
@@ -138,6 +147,7 @@ async function start() {
   }
   const quality = new Quality(displayInterval(await unloadedFrames(13)), isSoftware(adapter));
   const camera = cameraControls(canvas, weather, preset.crouch);
+  weatherControls(weather);
   let remeasure = false, measuringCost = false, lastCost = -Infinity;
   select.disabled = quality.software;
   select.onchange = () => {
@@ -194,6 +204,19 @@ async function start() {
     const dt = Math.min(ms / 1000, 0.1);
     const view = camera(dt);
     seconds = frozen ? bookmark : seconds + dt;
+    if (!frozen) travel += dt * weather.wind;
+    if (weather.wind !== swashWind) {
+      swashWind = weather.wind;
+      if (frozen) {
+        // Replay the same waves as a link opened at this wind and time.
+        swash = Swash.playback(weather, swash.along, bookmark);
+        previousData = undefined;
+        window.beachReady = submitted = false;
+      } else {
+        // All active stretches share the incoming modes. Keep the water in motion.
+        swash.modes.splice(0, swash.modes.length, ...incomingModes(weather));
+      }
+    }
     // Let the browser process input between batches for distant bookmarks.
     if (seconds - swash.time > .25) {
       swash.advanceTo(swash.time + .25);
@@ -227,6 +250,11 @@ async function start() {
       pass.setBindGroup(0, group);
       pass.draw(3);
       drawSea(pass, data[14], data[15]);
+      if (weather.wind > 11 && rocks.length) {
+        pass.setPipeline(spray);
+        pass.setBindGroup(0, sprayGroup);
+        pass.draw(4, rocks.length);
+      }
       pass.end();
       const measure = quality.promotionBlocked && !measuringCost && now - lastCost >= 250;
       const commands = encoder.finish();
@@ -244,7 +272,7 @@ async function start() {
     if (!submitted && (frozen || timing.textContent)) {
       submitted = true;
       device.queue.onSubmittedWorkDone().then(() => {
-        requestAnimationFrame(() => { window.beachReady = !stopped; });
+        requestAnimationFrame(() => { window.beachReady = submitted && !stopped; });
       }, fail);
     }
     requestAnimationFrame(frame);

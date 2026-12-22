@@ -32,7 +32,7 @@ fn sand(p: vec2f, wet: f32, ray: vec3f, footprint: f32, shade: f32, submerged: b
   // At grazing sun angles the lee face falls into shadow even for
   // small changes in slope. Keep that contrast at standing height.
   let sunward = smoothstep(-.03,min(.31,.035+sun.y*1.35),dot(normal,sun));
-  let dry = mix(vec3f(.315,.261,.213),vec3f(.55,.425,.281),sunward);
+  let dry = mix(vec3f(.315,.261,.213),vec3f(.55,.425,.281),mix(.48,sunward,beam()));
   // Pale shell gravel higher on the strand scatters more diffuse light
   // than the fine brown sand at the wash, even when both are dry.
   let gravel = smoothstep(2.9,4.,p.x);

@@ -1,25 +1,30 @@
 // Wind travels towards +x (the beach) at zero degrees. The presets only
 // change the observer, light and wind, never the surface implementation.
-// yaw, pitch, height, cross-shore position, focal scale, sun bearing, light, wind
+// yaw, pitch, height, cross-shore position, focal scale, sun bearing, light, wind, cloud cover
 const cameras = {
   beach: [0, -.09, 1.65, .38, .97, -.231, 0, 6],
   sea: [-1.54, -.145, 2.8, -90, 1.15, -1.77, 0, 6],
-  glitter: [-1.57, -.092, 2, -90, 1.85, -1.57, 1, 5],
+  glitter: [-1.57, -.092, 2, -90, 1.85, -1.57, 1, 5, "scattered"],
   swell: [-1.57, -.12, 4.34, -90, 2.55, -1.82, 2, 10],
-  storm: [-1.57, -.025, 4.075, -90, 1.62, -2, 3, 17],
+  storm: [-1.57, -.025, 4.075, -90, 1.62, -2, 3, 17, "overcast"],
 };
 
-export function conditions(params) {
+export const cloudModes = ["clear", "scattered", "overcast"];
+
+export function conditions(params, preset = {}) {
   const name = params.get("view");
-  const [yaw, pitch, height, x, zoom, sun, light, speed] =
+  const [yaw, pitch, height, x, zoom, sun, light, speed, sky = "clear"] =
     Object.hasOwn(cameras, name) ? cameras[name] : cameras.beach;
   const number = (key, fallback) => {
     const value = Number(params.get(key) ?? fallback);
     return Number.isFinite(value) ? value : fallback;
   };
-  const wind = Math.min(25, Math.max(0, number("wind", speed)));
+  const wind = Math.min(25, Math.max(0, number("wind", preset.wind ?? speed)));
   const angle = number("direction", 8) % 360 * Math.PI / 180;
-  return { yaw, pitch, height, x, zoom, sun, light, wind, angle };
+  const heightFraction = Math.min(1, Math.max(0, number("sun", preset.heightFraction ?? 1)));
+  const cover = params.get("clouds");
+  const clouds = cloudModes.includes(cover) ? cover : preset.clouds ?? sky;
+  return { yaw, pitch, height, x, zoom, sun, light, wind, angle, heightFraction, clouds };
 }
 
 export function grid(width, height) {
@@ -54,6 +59,7 @@ struct Surface {
   @location(0) offset: vec3f,
   @location(1) slope: vec2f,
   @location(2) swell: f32,
+  @location(3) shoal: vec2f,
 }
 
 fn windAxis() -> vec2f {
@@ -112,14 +118,26 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let group = noise(p*.23-windAxis()*.61*frame.time);
   var w = waves(p,radius)*lift*(1.+.18*(group-.5));
   let world = p-vec2f(0.,frame.seed*7.31);
-  let shoal = localWater(world);
-  if (shoal>0.) {
+  let localWeight = localWater(world);
+  if (localWeight>0.) {
     let d = freeSurface(world);
     let surface = vec4f(d.x*near,d.yz,d.w*.31);
-    w = mix(w,surface,shoal);
+    w = mix(w,surface,localWeight);
   }
+  // On the outer sand bar the crest steepens, outruns its foot and
+  // spills in sections along the wavefront.
+  let bar = smoothstep(7.,13.,-p.x)*(1.-smoothstep(22.,33.,-p.x));
+  let shoal = bar*smoothstep(6.,9.,frame.wind)*(1.-.78*smoothstep(10.,17.,frame.wind))*far*near;
+  let phase = p.x*.42-1.57*frame.time+.13*sin(.67*p.y)+.11*sin(p.y*1.86);
+  let crown = pow(.5+.5*cos(phase+1.54),4.);
+  let height = shoal*(1.38*crown-.14);
+  let face = smoothstep(-.1,.48,-sin(phase+1.54));
+  let front = shoal*smoothstep(.02,.64,crown);
   var v: Surface;
-  v.offset = vec3f(delta.x,w.x-frame.eye,delta.y);
+  v.shoal = vec2f(front,face);
+  let trough = min(0.,bedSlope*p.x*.8);
+  let level = max(trough,w.x*(1.-.82*shoal)+height);
+  v.offset = vec3f(delta.x,level-frame.eye,delta.y);
   v.slope = w.yz;
   v.swell = w.w;
   let basis = camera();
@@ -192,9 +210,12 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     ambient = mix(vec3f(.18,.197,.18),vec3f(1.17,1.103,1.015),sky);
     ambient += .103*bright*backlit;
   }
-  if (frame.light==3.) {
+  if (grey()>0. && frame.light==3.) {
     deep = vec3f(.175,.295,.256);
     ambient = mix(vec3f(.26,.334,.34),vec3f(.715,.73,.74),sky);
+  } else if (grey()>0.) {
+    deep = vec3f(.038,.113,.092);
+    ambient = mix(vec3f(.13,.185,.205),vec3f(.81,.835,.896),sky);
   }
   var color = mix(deep,ambient,sqrt(fresnel));
   // Unresolved facet slopes broaden the half-vector lobe. The angular
@@ -205,9 +226,7 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let glint = exp(-.5*dot(mismatch,mismatch)/variance);
   let sparkle = .032*glint/(variance+.0018);
   let amber = vec3f(1.,.59,.19);
-  if (frame.light!=3.) {
-    color += 1.-exp(-sparkle*amber*vec3f(1.,.67,.3));
-  }
+  color += beam()*(1.-exp(-sparkle*amber*vec3f(1.,.67,.3)));
   return color;
 }
 
@@ -252,24 +271,61 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let foam = vec3f(1.,.985,.924)*foamLight;
   let froth = smoothstep(.36,1.,breaking)*smoothstep(11.,17.,frame.wind);
   let caps = max(froth*white*.78,crest);
-  color = mix(color,foam,caps*(1.-far));
-  let world = p-vec2f(0.,frame.seed*7.31);
-  let shoal = localWater(world);
-  var cover = 1.;
+  // Wind tears long, narrow rafts off whitecaps in the shallows.
+  let strongWind = smoothstep(12.,18.,frame.wind);
+  let gale = strongWind*smoothstep(2.,7.,-p.x)*
+    (1.-smoothstep(30.,60.,-p.x));
+  if (gale>0.) {
+    let line = flow*vec2f(1.95,.29)+.04*curl;
+    let ribbons = .68*noise(line)+.32*noise(line*2.13+13.);
+    let torn = (curl-.5)*.16+(turbulence-.5)*.06;
+    let streak = smoothstep(.696,.825,ribbons+.13*(foamGroup-.5)+torn);
+    let broken = max(streak,crest*.32);
+    color = mix(color+vec3f(.032,.022,.014)*gale,foam,broken*gale);
+  }
+  color = mix(color,foam,caps*(1.-far)*(1.-.93*gale));
+  let waterXZ = p-vec2f(0.,frame.seed*7.31);
+  let shoal = localWater(waterXZ);
+  var waterCover = 1.;
   if (shoal>0.) {
-    let d = water(world);
-    cover = mix(1.,smoothstep(.0001,.003,d.x),shoal);
-    let foamCover = smoothstep(.08,.58,d.w)*smoothstep(.18,.64,lace(world,d.yz)+.21*d.w);
+    let d = water(waterXZ);
+    waterCover = mix(1.,smoothstep(.0001,.003,d.x),shoal);
+    let foamCover = smoothstep(.08,.58,d.w)*smoothstep(.18,.64,lace(waterXZ,d.yz)+.21*d.w);
     color = mix(color,vec3f(1.,.917,.81)*foamLight,foamCover*shoal);
   }
   color = mix(color,distant(ray),mix(.46*haze,1.,far));
+  let wall = v.shoal.x*(1.-gale);
+  if (wall>0.) {
+    let steepness = smoothstep(.05,.66,wall+.16*(curl-.5));
+    let spill = detail(vec2f(p.y*.18,p.x*.075-frame.time*.11));
+    let cascade = 1.-smoothstep(.405,.535,spill+.14*(turbulence-.5)-.1*(wall-.5));
+    let face = vec3f(.012,.235,.15)*(.64+.66*curl+.21*white);
+    let lip = mix(face,foam*vec3f(.97,1.,1.06),cascade);
+    color = mix(color,lip,steepness*(.92+.08*v.shoal.y));
+  }
+  let eye = vec3f(frame.x,frame.eye,frame.along);
+  let world = eye+v.offset;
+  color = surfaceLight(color)*cloudLight(world);
+  if (frame.eye>cloudBase) {
+    // At altitude unresolved wavelets merge into a softly reflecting surface.
+    let marine = smoothstep(68.,220.,frame.eye);
+    let mist = exp(-5.*abs(ray.y));
+    let water = vec3f(.472,.476,.5)+vec3f(.23,.37,.5)*mist+.048*(foamGroup-.5);
+    // Extinction erases distant shadow detail before the projected
+    // cloud pattern becomes smaller than a pixel.
+    let visibility = smoothstep(.055,.34,-ray.y);
+    let shadowed = water*mix(vec3f(1.),vec3f(.77,.883,.969),cover(world));
+    let aerial = mix(vec3f(.683,.76,.806),shadowed,visibility);
+    color = vapour(mix(color,surfaceLight(aerial),marine),eye,ray);
+  }
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,1./focal());
   }
-  // Let the bed show through the wash. At grazing incidence the
-  // displaced wave silhouettes should take over sooner.
+  // At grazing incidence waves obscure the bed sooner. Wind-driven
+  // breakers entrain air and carry the opaque surf closer to shore.
   let offshore = mix(3.,9.,smoothstep(.08,.58,-ray.y));
-  let opacity = smoothstep(.2*offshore,offshore,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
-  return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity*cover);
+  let wash = mix(vec2f(.2*offshore,offshore),vec2f(.2,1.8),strongWind);
+  let opacity = smoothstep(wash.x,wash.y,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
+  return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity*waterCover);
 }
 `;
