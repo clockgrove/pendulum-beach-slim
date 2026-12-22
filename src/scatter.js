@@ -94,7 +94,7 @@ fn scatter(p: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32)
       object *= (.57+.43*light)*smoothstep(-.31,.52,q.y);
     }
   }
-  let result = select(base*mix(shade,1.,max(frame.day*.64,1.-beam())),object,closest<dist);
+  let result = select(base*diffuseVisibility(shade),object,closest<dist);
   let fade = smoothstep(.004,.01,pixel);
   return ScatterSample(mix(result,base,fade),mix(direct,1.,fade));
 }

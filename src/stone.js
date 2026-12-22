@@ -85,7 +85,7 @@ fn rockLight(p: vec3f, receiver: i32) -> f32 {
 }
 
 fn visibility(p: vec3f, receiver: i32) -> f32 {
-  return mix(rockLight(p,receiver),1.,max(frame.day*.64,1.-beam()));
+  return diffuseVisibility(rockLight(p,receiver));
 }
 
 fn colony(p: vec2f, base: vec3f, light: f32) -> vec3f {

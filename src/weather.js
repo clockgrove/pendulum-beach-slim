@@ -7,6 +7,10 @@ fn dusk() -> f32 { return 1.-frame.sunHeight; }
 fn grey() -> f32 { return select(0.,1.,frame.clouds==2.); }
 fn beam() -> f32 { return (1.-grey())*(1.-.72*dusk()); }
 
+fn diffuseVisibility(light: f32) -> f32 {
+  return mix(light,1.,max(frame.day*.64,1.-beam()));
+}
+
 fn cloudPoint(p: vec3f, dir: vec3f) -> vec2f {
   let distance = (cloudBase-p.y)/dir.y;
   // Broad banks leave a break around the low sun in the glitter study.
