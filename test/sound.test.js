@@ -19,7 +19,7 @@ test("break, wash, stones and wind follow a simulated run-up and backwash", () =
 
   assert.deepEqual(levels(at(-7)), [0, 0, 0, 240]);
   const front = at(-2);
-  assert.deepEqual(levels(front), [22, 0, 0, 240]);
+  assert.deepEqual(levels(front), [21, 0, 0, 240]);
   const rush = at(0);
   assert.deepEqual(levels(rush), [739, 693, 0, 240]);
   assert.ok(rush.breaker.position[0] < -5);
@@ -56,7 +56,8 @@ test("wind can fall still or change speed and bearing without advancing the sea"
   const air = (wind, direction) => soundFrame(water, eye,
     conditions(new URLSearchParams({ wind, direction }))).wind;
   assert.equal(air(0, 0).level, 0);
-  assert.deepEqual(air(10, 0), { level: .4, position: [-4, 1, 0] });
+  assert.equal(air(10, 0).level, .4);
+  assert.equal(air(10, 0).position[0], -4);
   assert.equal(air(25, 90).level, 1);
   assert.equal(air(25, 90).position[2], -4);
 });

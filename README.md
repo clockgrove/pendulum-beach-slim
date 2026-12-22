@@ -15,7 +15,7 @@ or HTTPS and open `index.html` in a WebGPU browser. No build step is needed.
   walk up or down the beach. **C** or the Crouch button toggles between standing and the waterline.
 - Tap or click to hear the beach. Use **Mute** or press **M** to toggle sound.
   Headphones help you place the break, wash, rattling stones and wind as you turn.
-  Hidden pages are silent. Paused links play only the wind.
+  When controls are hidden, tap again to mute or unmute. Hidden pages are silent. Paused links play only the wind.
 - Open **Weather** to lower the sun, change cloud cover or set wind speed. These also work
   while paused. Try [scattered clouds](index.html?clouds=scattered&wind=12) or
   [dusk](index.html?sun=0). `sun` runs from 0 (dusk) to 1 (golden hour). `clouds` takes

@@ -95,8 +95,15 @@ export function beachAudio(button) {
   }
 
   button.onclick = toggle;
-  document.addEventListener("click", () => {
-    if (!context) toggle();
+  // With the controls hidden a tap also mutes. Ignore look drags and
+  // synthetic clicks from keyboard shortcuts such as crouch.
+  let down;
+  document.addEventListener("pointerdown", event => { down = event; });
+  document.addEventListener("click", event => {
+    if (!event.isTrusted || event.target === button) return;
+    if (event.target instanceof HTMLCanvasElement && down &&
+        Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 6) return;
+    if (!context || button.closest("footer").hidden) toggle();
   });
   document.addEventListener("keydown", event => {
     if (event.code === "KeyM" && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {

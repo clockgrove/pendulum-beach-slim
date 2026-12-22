@@ -46,15 +46,24 @@ test("the first tap or click starts spatial beach sound and mute sticks", { time
   const canvas = page.locator("canvas");
   const button = page.locator("#sound");
   for (const gesture of ["tap", "click"]) {
-    await page.goto("http://127.0.0.1/index.html");
+    const hidden = gesture === "click";
+    await page.goto("http://127.0.0.1/index.html" + (hidden ? "?clean&t=0" : ""));
     await page.waitForFunction(() => window.beachReady);
+    await page.keyboard.press("c");
     assert.equal(await page.evaluate(() => outputs.length), 0);
-    await canvas[gesture]({ position: { x: 150, y: 100 } });
+    await canvas[gesture]({ position: { x: 225, y: 100 } });
     await page.waitForFunction(() => playing());
+    if (hidden) {
+      await canvas.click();
+      await page.waitForFunction(() => outputs[0].context.state === "suspended");
+      await canvas.tap();
+      await page.waitForFunction(() => playing());
+      continue;
+    }
     assert.equal(await button.innerText(), "Mute");
     await button.click();
     await page.waitForFunction(() => outputs[0].context.state === "suspended");
-    await canvas.click({ position: { x: 150, y: 100 } });
+    await canvas.click({ position: { x: 225, y: 100 } });
     assert.equal(await page.evaluate(() => outputs[0].context.state), "suspended");
     assert.equal(await button.innerText(), "Unmute");
     await page.keyboard.press("m");
