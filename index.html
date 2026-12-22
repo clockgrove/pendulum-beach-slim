@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Malibu · Golden hour</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./src/style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas tabindex="0" aria-label="Malibu beach. Drag or use arrow keys to look. Hold W or S to walk. Press C to crouch or stand."></canvas>
+  <p role="status">Opening the beach…</p>
+  <footer hidden>
+    <div class="movement">
+      <button id="back" aria-label="Walk back along shore" title="Walk back (S)">↓</button>
+      <button id="forward" aria-label="Walk forward along shore" title="Walk forward (W)">↑</button>
+      <button id="height" title="Change height (C)">Crouch</button>
+    </div>
+    <div class="quality">
+      <select aria-label="Rendering quality">
+        <option value="auto">Auto</option>
+        <option value="2">High</option>
+        <option value="1">Medium</option>
+        <option value="0">Low</option>
+      </select>
+      <span id="timing"></span>
+    </div>
+  </footer>
+</body>
+</html>
