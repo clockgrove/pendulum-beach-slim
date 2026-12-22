@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
+import { isSoftware } from "../src/quality.js";
 
 const out = process.argv[2];
 if (!out) throw new Error("Usage: node scripts/sea.mjs NEW_DIRECTORY");
@@ -36,7 +37,7 @@ const { adapter, shots } = JSON.parse(run("scripts/gpu-capture.mjs", "--out", ou
   "--ready", "window.beachReady || document.querySelector('p')?.textContent.includes('Unable')",
   ...paths));
 console.log(adapter);
-assert.doesNotMatch(JSON.stringify(adapter), /swiftshader|llvmpipe|lavapipe|software/i);
+assert.ok(adapter && !isSoftware({ info: adapter }), "Sea captures require a hardware adapter");
 assert.equal(shots.length, paths.length);
 const file = name => join(out, name + ".png");
 for (const [index, name] of Object.keys(views).entries()) {
