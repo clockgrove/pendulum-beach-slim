@@ -183,13 +183,13 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
   let light = visibility(o+ray*min(dist,seaDistance),-1);
   var ground = sand(beach,wet,reflection,spread,light);
-  if (dist*pixel<.01 && beach.x>-.6) {
-    ground = scatter(o,ray,dist,dist*pixel,ground,light);
-  }
   // Under diffuse skies the wet grains lose their warm specular streak.
   let matte = vec3f(.58,.52,.484) + .085*(grain-.5) +
     .13*(noise(beach*610.)-.5) + .05*(detail(beach*39.)-.5);
   ground = mix(ground,matte,frame.day*wet);
+  if (dist*pixel<.01 && beach.x>-.6) {
+    ground = scatter(o,ray,dist,dist*pixel,ground,light);
+  }
   if (beach.x>7. || ray.y>=0.) { return ground; }
 
   let q = mix(beach,p,smoothstep(.1,1.,-beach.x));
@@ -214,7 +214,10 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let diffuse = mix(matte*.93,vec3f(.338,.346,.322),smoothstep(.004,.052,depth))
     + .042*undulation.x + .053*ripple.y + .051*(detail(q*217.)-.5) + .082*(detail(q*4.)-.5);
   let film = mix(mix(shallow,diffuse,frame.day),sea,smoothstep(.067,.18,depth));
-  let background = mix(ground,sea,1.-smoothstep(-.6,.04,q.x));
+  // Outside the moving grid, ease back to still-water depth. Retain
+  // transmitted sand colour through the shallows at grazing angles.
+  let still = mix(shallow,sea,smoothstep(0.,2.4,-q.x));
+  let background = mix(ground,still,1.-smoothstep(-.18,.04,q.x));
   return mix(background,wash(q,sample,film,ground,spread,light),localWater(q));
 }
 
