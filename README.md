@@ -165,6 +165,9 @@ Run `node scripts/mirror.mjs` on the GPU capture machine. It prints the output
 directory, checks the [mirror targets](docs/LOOK.md) and follows the same
 patch through [retreat](docs/mirror/retreat.png), [gloss](docs/mirror/fresh.png),
 [drainage](docs/mirror/draining.png) and [dry sand](docs/mirror/dry.png).
+It also checks the wet sand at 10 seconds in the swash view. Compare the
+[clear sun glint](docs/mirror/clear.png) with the [overcast reflection](docs/mirror/overcast.png)
+below the rocks. The sky stays visible when the glint disappears.
 
 In the [full-size comparison](docs/mirror/pair.png), the render on the right
 has a rockier horizon and a narrower mirror. The cloud breaks into sharper
