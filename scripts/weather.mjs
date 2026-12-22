@@ -2,9 +2,7 @@
 // measure in the photographic coordinate system used by scripts/look.mjs.
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { rename } from "node:fs/promises";
-import sharp from "sharp";
-import { isSoftware } from "../src/quality.js";
+import { capture } from "./capture.mjs";
 
 const views = {
   golden: "", twilight: "sun=0", scattered: "clouds=scattered", grey: "clouds=overcast",
@@ -12,7 +10,6 @@ const views = {
   overcast: "study=overcast", wind: "study=wind",
 };
 const out = ".gpu-capture/weather";
-const file = name => out + "/" + name + ".png";
 const run = (...args) => JSON.parse(execFileSync(process.execPath, args, { encoding: "utf8" }));
 const studies = ["dusk", "clouds", "overcast", "wind"];
 const days = ["golden", "twilight", "scattered", "grey", "strong"];
@@ -24,7 +21,15 @@ const shadows = all || targets.includes("shadows");
 const names = new Set(all ? [...days, ...studies] : targets.filter(n => !["controls", "shadows"].includes(n)));
 const path = (params, size = "1920x1080") => "/index.html?clean&" + params + "@" + size;
 const requests = new Map();
+const offshore = ["storm", "glitter"];
 if (controls) {
+  for (const view of offshore) {
+    const query = "t=12&view=" + view;
+    requests.set(view, path(query, "640x360"));
+    requests.set(view + "-clear", path(query + "&clouds=clear", "640x360"));
+    requests.set(view + "-input", path(query + "&set=clouds=clear", "640x360"));
+    requests.set(view + "-seed", path(query + "&clouds=clear&seed=2", "640x360"));
+  }
   for (const name of days) {
     names.add(name);
     if (name !== "golden") requests.set("input-" + name, path("t=12&set=" + views[name]));
@@ -45,7 +50,7 @@ if (shadows) {
   }
 }
 
-// On the control run start at the default, then change one native input
+// On the control run start at each view’s default, then change one native input
 // while paused. Wait for the renderer and compositor to present the edit.
 function ready() {
   if (!window.beachReady) return document.querySelector("p").textContent.includes("Unable");
@@ -65,17 +70,8 @@ function ready() {
   }
   return !!window.presented;
 }
-const { adapter, shots } = run("scripts/gpu-capture.mjs", "--out", out, "--ready",
-  "(" + ready + ")()", ...requests.values());
-console.log(adapter);
-assert.ok(adapter && !isSoftware({ info: adapter }), "Hardware WebGPU required");
-assert.equal(shots.length, requests.size);
-for (const [i, [name, url]] of Array.from(requests).entries()) {
-  const shot = shots[i];
-  assert.deepEqual(shot.console, [], name + " browser diagnostics: " + shot.console);
-  const { width, height } = await sharp(shot.file).metadata();
-  assert.ok(url.endsWith("@" + width + "x" + height), name + " capture size");
-  await rename(shot.file, file(name));
+const { file, pixels } = await capture(out, requests, "(" + ready + ")()");
+for (const name of names) {
   if (!studies.includes(name)) continue;
   const { results } = run("scripts/look.mjs", "measure", name, file(name));
   console.log(name, results.map(r => (r.within ? " " : " MISS ") + r.name + "=" +
@@ -83,8 +79,17 @@ for (const [i, [name, url]] of Array.from(requests).entries()) {
   if (results.some(r => !r.within)) process.exitCode = 1;
 }
 
-const pixels = name => sharp(file(name)).removeAlpha().raw().toBuffer();
 if (controls) {
+  for (const view of offshore) {
+    const clear = await pixels(view + "-clear");
+    assert.ok(clear.equals(await pixels(view + "-input")), view + " Clear input differs from link");
+    // The upper quarter is entirely sky. Changing the seed should no
+    // longer move cloud detail through it once Clear is selected.
+    const sky = rgb => rgb.subarray(0, 640 * 90 * 3);
+    assert.ok(!sky(clear).equals(sky(await pixels(view))), view + " retained its preset sky");
+    assert.ok(sky(clear).equals(sky(await pixels(view + "-seed"))), view + " still has clouds");
+    console.log(view, "Clear removes preset clouds and matches link");
+  }
   const original = await pixels("golden");
   for (const name of days.slice(1)) {
     const input = await pixels("input-" + name);
