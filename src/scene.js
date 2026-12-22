@@ -145,7 +145,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let depth = edge-select(p.x,beach.x,dist<seaDistance);
   let aa = max(.004,footprint*1.1);
   let sea = water(p,ray,footprint)*(.51+.49*light);
-  let sheet = mix(ground*.63+reflection*.29, sea, smoothstep(.0,2.3,depth));
+  let sheet = mix(ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),saturate(dot(ray,sun))), sea, smoothstep(.0,2.3,depth));
   var color = mix(ground,sheet,smoothstep(-aa,aa,depth));
 
   // Broken wave crests run obliquely into the thin leading edge.

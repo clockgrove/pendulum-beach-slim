@@ -25,7 +25,7 @@ fn shell(q: vec3f, id: f32, normal: vec3f, pixel: f32) -> vec3f {
   var nacre = pigment*lit+fade*(ridges+.023*lines+.134*weather)+.1*rim;
   nacre *= .7+.3*smoothstep(.03,.54,q.y);
   if (id<.24) {
-    let bowl = mix(vec3f(.32,.081,.13),vec3f(.47,.184,.13),r*r);
+    let bowl = mix(vec3f(.298,.081,.13),vec3f(.42,.184,.13),r*r);
     nacre = mix(bowl*(.7+.4*normal.y)+.036*sin(wave),ivory,smoothstep(.81,.94,r));
   }
   return nacre;

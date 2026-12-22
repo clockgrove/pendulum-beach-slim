@@ -84,15 +84,15 @@ fn colony(p: vec2f, base: vec3f, light: f32) -> vec3f {
     }
   }
   let a = atan2(local.y,local.x);
-  let ridge = cos(13.*a+id*77.)+.6*sin(27.*a);
+  let ridge = cos(8.*a+id*77.)+.42*sin(21.*a)+.31*sin(39.*a);
   let lip = d+.014*ridge;
   let occlusion = smoothstep(.27,.58,lip);
   let radial = dot(normalize(local+.0001),vec2f(-.43,.9));
   let chalk = vec3f(.98,.92,.75)*(.79+.19*id+.078*ridge+
     radial*.27*smoothstep(.25,.36,lip)-.53*occlusion);
   let lid = vec3f(.54,.51,.43)*(.83+.24*radial+.11*ridge)*
-    smoothstep(0.,.04,abs(local.y+.6*local.x));
-  let shell = mix(lid,chalk,smoothstep(.15,.22,lip));
+    smoothstep(0.,.065,abs(local.y+(id-.5)*local.x*3.));
+  let shell = mix(lid,chalk,smoothstep(.133,.23,lip+.026*id));
   return mix(shell*light,base,smoothstep(.48,.59,lip));
 }
 
@@ -101,16 +101,16 @@ fn wrack(p: vec2f) -> vec3f {
   var color = vec3f(.044,.047,.032);
   for (var i=0; i<3; i++) {
     let q = p+f32(i)*7.37+.15*noise(p*2.3);
-    let k = q*vec2f(1.,.29)+vec2f(noise(q*.38)*.48,noise(q*.29));
+    let k = q*vec2f(.9,.4)+vec2f(noise(q*.38)*.48,noise(q*.29)) + vec2f(q.y*.29,q.x*.06);
     let id = hash(floor(k));
     let leaf = (fract(k)-.5)*vec2f(2.15,1.98);
     let r = length(leaf);
     let ridge = sqrt(max(0.,1.-r*r));
     let glint = exp(-68.*pow(abs(leaf.x+.36+.15*leaf.y),2.));
-    let olive = vec3f(.155,.172,.085)*(.51+.67*id+.27*ridge);
-    let wet = olive+vec3f(.49,.59,.58)*glint*ridge*id*(.25+noise(q*12.))-
+    let olive = vec3f(.177,.195,.106)*(.51+.67*id+.27*ridge);
+    let wet = olive+vec3f(.49,.59,.58)*glint*ridge*id*(.1+noise(q*12.))-
       .064*exp(-28.*abs(leaf.x));
-    color = mix(color,wet,smoothstep(.0,.3,ridge));
+    color = mix(color,wet,smoothstep(.0,.56,ridge));
   }
   return color;
 }
@@ -140,7 +140,7 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   let rim = pow(1.-saturate(dot(normalize(q/rock.radius),-ray)),2.);
   var color = albedo*texture*(vec3f(.29,.28,.30)+normal.y*.12+sunlit*shade*gold*1.56);
   color += (.30*fresnel*vec3f(.83,.85,.97)+vec3f(1.,.81,.62)*sheen*1.57*shade)*(1.-.52*dry);
-  color += vec3f(.66,.55,.47)*rim*shade*max(0.,q.y)*(.48+facet);
+  color += vec3f(.415,.36,.345)*rim*shade*max(0.,q.y)*(.48+facet);
   if (tide>.012 && tide<.5) {
     let band = smoothstep(.012,.094,tide)*(1.-smoothstep(.39,.5,tide));
     let belt = smoothstep(.285,.30,p.y+.09*(detail(uv*14.)-.5)+.08*(p.z-rock.center.z));
