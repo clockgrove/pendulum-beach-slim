@@ -24,7 +24,7 @@ for (const [i, shot] of shots.entries()) {
   }
   const file = out + "/" + name + ".png";
   copyFileSync(shot.file, file);
-  if (name === "default") continue;
+  if (name === "default" || name === "inland") continue;
   const { results } = run("scripts/look.mjs", "measure", name, file);
   console.log(name, results.map(r => (r.within ? " " : " MISS ") + r.name + "=" +
     (Array.isArray(r.value) ? r.value : r.value?.toFixed(3))).join(""));

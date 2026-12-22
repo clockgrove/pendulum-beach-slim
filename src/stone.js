@@ -125,6 +125,7 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
                 stoneField(q+e.yyx,k)-stoneField(q-e.yyx,k));
   let uv = vec2f(p.z+.26*p.x,p.y+.17*p.x);
   let grain = detail(uv*118.);
+  let fracture = strata(p*vec3f(97.,75.,82.));
   let facet = detail(uv*21.);
   let bump = vec3f(facet-.5,grain-.5,noise(uv*51.)-.5);
   let normal = normalize(normalize(n/rock.radius)+bump*.83);
@@ -135,12 +136,18 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   let veins = smoothstep(.68,.8,detail(uv*vec2f(3.,17.)+facet));
   let albedo = mix(vec3f(.18,.156,.147),vec3f(.62,.532,.435),dry);
   let texture = .39+.53*facet+.58*grain+.24*veins;
+  let chalk = dry*smoothstep(.24,.76,fracture+.35*(grain-.5));
   let fresnel = pow(1.-saturate(dot(normal,-ray)),3.);
   let sheen = pow(saturate(dot(reflect(ray,normal),sun)),21.);
   let rim = 1.-smoothstep(.24,.52,dot(normalize(q/rock.radius),-ray));
   var color = albedo*texture*(vec3f(.29,.28,.30)+normal.y*.12+sunlit*shade*gold*1.56);
   color += (.30*fresnel*vec3f(.83,.85,.97)+vec3f(1.,.81,.62)*sheen*1.57*shade)*(1.-.52*dry);
-  color += vec3f(.49,.455,.414)*rim*shade*max(0.,q.y)*(.76+.5*facet);
+  // The seaward shoulders catch the sky most strongly. Break up
+  // their reflection where the dry, grainy surface scatters light.
+  let backlit = smoothstep(.78,.94,dot(ray,sun));
+  color += vec3f(.49,.455,.414)*rim*shade*max(0.,q.y)*(.76+.5*facet)*
+    mix(.13+.55*fracture,1.,backlit);
+  color += chalk*vec3f(.125,.112,.083)*(.52+.48*shade);
   color /= 1.+.44*max(color-.43,vec3f(0.));
   if (tide>.012 && tide<.5) {
     let band = smoothstep(.012,.094,tide)*(1.-smoothstep(.39,.5,tide));

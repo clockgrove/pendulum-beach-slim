@@ -41,7 +41,9 @@ fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32) -> vec
   let chips = smoothstep(.67,.84,pits)*(1.-smoothstep(.005,.022,footprint));
   let texture = (grains*(.21+.79*max(sunward,frame.day))-.17*chips+.1*(streaks-.5)+.11*(pits-.5))*(1.-.68*wet);
   let gloss = wet*wet*(.18+.4*drift+.08*streaks);
-  let color = mix(tint*(.88+.18*drift)+texture,reflected,gloss);
+  let fines = (noise(p*185.)-.5)*.118+(noise(p*74.)-.5)*.066;
+  let mottled = wet*(fines+.09*(pits-.5))*(1.-smoothstep(.006,.037,footprint));
+  let color = mix(tint*(.88+.18*drift)+texture,reflected,gloss)+mottled;
   return color * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
 }
 `;

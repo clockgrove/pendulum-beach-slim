@@ -61,7 +61,7 @@ semi-axes `rx, rz`, bed elevation `base`, relief `height` and crest bound `top`.
 enclose the rendered cuts and pits. The list covers centres within 44 m either way along shore.
 
 Append `&clean` to a paused link for an unobstructed view or `&study=ripples` for a close view.
-The other presets are `rocks`, `intertidal`, `pebbles` and `strand`. Each selects a position,
+The standing view across the beach is `inland`. The other presets are `rocks`, `intertidal`, `pebbles` and `strand`. Each selects a position,
 lens and lighting in the same scene. Run `node scripts/beach-studies.mjs` with the GPU service to
 capture the opening view and all five studies into `.gpu-capture/beach/` and check every target.
 Supply space-separated study names to inspect a subset.

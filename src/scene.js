@@ -187,9 +187,11 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let hit = rockHit(o,ray,min(dist,42.));
   if (hit.y>=0.) {
     let q = o+hit.x*ray;
-    if (q.y>0.) {
+    if (q.y>-.19) {
       let rock = rockColor(q,ray,i32(hit.y),hit.x*pixel);
-      color = mix(color,rock,(1.-smoothstep(30.,42.,hit.x))*smoothstep(0.,.024,q.y));
+      // Absorb light through the shallow sheet down to the submerged foot.
+      let transmittance = exp(14.*min(0.,q.y)/max(.2,-ray.y));
+      color = mix(color,rock,(1.-smoothstep(30.,42.,hit.x))*transmittance);
     }
   }
   // Stable sub-code-value dither for smooth gradients in an 8-bit target.

@@ -1,8 +1,9 @@
 // Position (metres), orientation (radians), focal length in frame heights,
 // direction to the sun, diffuse daylight fraction and exposure.
 export const views = {
+  inland: { x: .38, y: 1.65, z: 1, yaw: 1.62, pitch: -.48 },
   ripples: { x: 5.932, y: .783, z: 3.009, yaw: .021, pitch: -.568, focal: 1.08, sun: [-.95, .21, .22] },
-  rocks: { x: .84, y: 2.89, z: 1.65, yaw: -.238, pitch: -.217, exposure: .76, sun: [-.10,.072,.99] },
+  rocks: { x: .84, y: 2.89, z: 1.65, yaw: -.253, pitch: -.22, exposure: .76, sun: [-.10,.072,.99] },
   intertidal: { x: .28, y: .307, z: 6.53, yaw: -Math.PI/2, pitch: -.08,
     focal: 2.02, sun: [.7,.68,.23], daylight: .65 },
   pebbles: { x: 4.44, y: .65, z: -1.92, pitch: -.54, daylight: 1, sun: [-.45,.83,.32] },
