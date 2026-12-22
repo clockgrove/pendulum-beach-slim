@@ -1,6 +1,6 @@
 import { cameraControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
-import { scene } from "./scene.js";
+import { createDepthTarget, depthFormat, scene } from "./scene.js";
 import { rocksNear } from "./terrain.js";
 import { views } from "./views.js";
 import { conditions, grid } from "./sea.js";
@@ -46,11 +46,14 @@ async function start() {
   const pipeline = await device.createRenderPipelineAsync({
     layout: "auto",
     vertex: { module, entryPoint: "vertex" },
+    depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "always" },
     fragment: { module, entryPoint: "fragment", targets: [{ format }] },
   });
   const ocean = await device.createRenderPipelineAsync({
     layout: "auto",
     vertex: { module, entryPoint: "seaVertex" },
+    // Test against the shore but keep the waves blending from far to near.
+    depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: "greater" },
     primitive: { topology: "triangle-strip" },
     fragment: {
       module, entryPoint: "seaFragment",
@@ -139,7 +142,7 @@ async function start() {
   message.hidden = true;
 
   let previous, frames = 0, elapsed = 0, seconds = 0;
-  let previousData, submitted = false;
+  let previousData, depth, submitted = false;
   document.onvisibilitychange = () => {
     previous = undefined;
     frames = elapsed = 0;
@@ -186,12 +189,17 @@ async function start() {
     seconds = frozen ? Number(params.get("t")) : seconds + dt;
     const data = uniforms(width, height, seconds, view);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
+      if (!depth || canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        depth?.texture.destroy();
+        depth = createDepthTarget(device, width, height);
+      }
       previousData = data;
       device.queue.writeBuffer(uniform, 0, data);
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({
+        depthStencilAttachment: depth.attachment,
         colorAttachments: [{
           view: context.getCurrentTexture().createView(),
           loadOp: "clear", storeOp: "store",

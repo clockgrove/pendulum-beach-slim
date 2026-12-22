@@ -4,6 +4,21 @@ import { stone } from "./stone.js";
 import { scatter } from "./scatter.js";
 import { ocean } from "./sea.js";
 
+export const depthFormat = "depth32float";
+
+export function createDepthTarget(device, width, height) {
+  const texture = device.createTexture({
+    size: [width, height], format: depthFormat, usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  return {
+    texture,
+    attachment: {
+      view: texture.createView(), depthClearValue: 0,
+      depthLoadOp: "clear", depthStoreOp: "discard",
+    },
+  };
+}
+
 export const scene = /* wgsl */ `
 struct Frame {
   size: vec2f, time: f32, skySeed: f32,
@@ -40,6 +55,8 @@ fn detail(p: vec2f) -> f32 {
 }
 
 const gold = vec3f(1.,.635,.282);
+// Reversed depth is nearPlane / forward distance for both draws.
+const nearPlane = .01;
 var<private> sun: vec3f;
 
 fn sunlight() -> vec3f {
@@ -205,16 +222,23 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   return color;
 }
 
-@fragment fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
+struct ShorePixel {
+  @location(0) color: vec4f,
+  @builtin(frag_depth) depth: f32,
+}
+
+@fragment fn fragment(@builtin(position) position: vec4f) -> ShorePixel {
   sun = sunlight();
   let focal = focal();
   let s = (position.xy-frame.size*.5)*vec2f(1,-1)/focal;
-  let ray = normalize(camera()*vec3f(s,1.));
+  let basis = camera();
+  let ray = normalize(basis*vec3f(s,1.));
   let pixel = 1./focal;
   var color = sky(ray,pixel);
   let horizon = bedSlope*max(ray.x,0.);
   let o = vec3f(frame.across,frame.eye,frame.along);
   let dist = sandDistance(o,ray);
+  var solidDistance = dist;
   if (ray.y < horizon+pixel) {
     color = mix(shore(o,ray,pixel,dist),color,smoothstep(horizon-pixel,horizon+pixel,ray.y));
   }
@@ -225,6 +249,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   if (hit.y>=0.) {
     let q = o+hit.x*ray;
     if (q.y>-.19) {
+      solidDistance = hit.x;
       let rock = rockColor(q,ray,i32(hit.y),hit.x*pixel);
       // Absorb light through the shallow sheet down to the submerged foot.
       let transmittance = exp(14.*min(0.,q.y)/max(.2,-ray.y));
@@ -232,6 +257,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
     }
   }
   // Stable sub-code-value dither for smooth gradients in an 8-bit target.
-  return vec4f(color*frame.exposure+(hash(position.xy)-.5)/255.,1.);
+  let depth = nearPlane/max(nearPlane,solidDistance*dot(ray,basis[2]));
+  return ShorePixel(vec4f(color*frame.exposure+(hash(position.xy)-.5)/255.,1.),depth);
 }
 `;

@@ -99,7 +99,7 @@ fn waves(p: vec2f, radius: f32) -> vec4f {
   let basis = camera();
   let local = v.offset * basis;
   let xy = local.xy*2.*focal()/frame.size;
-  v.position = vec4f(xy,local.z*.5,local.z);
+  v.position = vec4f(xy,nearPlane,local.z);
   return v;
 }
 
@@ -224,6 +224,6 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     color = coast(ray,color,1./focal());
   }
   let opacity = smoothstep(.2,3.,-p.x)*(1.-far*smoothstep(-1.,1.,ray.y*focal()));
-  return vec4f(color+(hash(v.position.xy)-.5)/255.,opacity);
+  return vec4f(color*frame.exposure+(hash(v.position.xy)-.5)/255.,opacity);
 }
 `;
