@@ -135,12 +135,13 @@ fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32) -> vec3f {
 }
 
 fn distant(ray: vec3f) -> vec3f {
-  let across = length(normalize(ray.xz)-normalize(sunlight().xz));
+  let across = length(normalize(ray.xz+vec2f(.00001))-normalize(sunlight().xz));
   let width = .009+.022*sqrt(frame.wind/10.);
   // Angular variation survives distance filtering but is stationary at
   // the horizon. Evaluate it in view-independent directions.
-  let az = normalize(ray.xz);
-  let band = noise(az*146.+ray.y*674.)-.5;
+  let az = normalize(ray.xz+vec2f(.00001));
+  let band = .59*noise(az*166.+ray.y*vec2f(967.,-423.))+
+    .41*noise(az*272.-ray.y*vec2f(533.,1263.))-.5;
   let distanceTexture = band*.112*smoothstep(.0,.011,-ray.y);
   let path = exp(-.5*pow(across/width,2.))*(.84+.7*band);
   if (frame.light==1.) { return vec3f(.16,.12,.11)+gold*path*.89+distanceTexture; }

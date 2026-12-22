@@ -135,14 +135,14 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let facing = clamp(dot(n,-ray),0.,1.);
   let reflected = reflect(ray,n);
   let fresnel = .035+.965*pow(1.-facing,5.);
-  let backlit = pow(max(0.,dot(normalize(ray.xz),normalize(light.xz))),4.);
+  let backlit = pow(max(0.,dot(normalize(ray.xz+vec2f(.00001)),normalize(light.xz))),4.);
   let steep = smoothstep(.05,.48,facing+ray.y);
   let through = steep*backlit*smoothstep(-.33,1.1,swell);
   let sky = smoothstep(-.11,.22,reflected.y);
   let bright = pow(max(0.,1.-abs(reflected.y-.14)),5.);
   var deep = vec3f(.006,.083,.115)+vec3f(.047,.42,.2)*through;
-  var ambient = mix(vec3f(.061,.126,.178),vec3f(.59,.72,.84),sky);
-  ambient += vec3f(.34,.155,.057)*backlit*bright;
+  var ambient = mix(vec3f(.117,.181,.218),vec3f(.553,.663,.769),sky);
+  ambient += vec3f(.29,.138,.045)*backlit*bright;
   if (frame.light==1.) {
     deep = vec3f(.071,.06,.069)+vec3f(.18,.21,.046)*through;
     ambient = mix(vec3f(.038,.03,.046),vec3f(.204,.167,.15),sky);
@@ -160,8 +160,8 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   var color = mix(deep,ambient,sqrt(fresnel));
   // Unresolved facet slopes broaden the half-vector lobe. The angular
   // spread of a reflected sun increases with elevation of the viewer.
-  let halfVector = normalize(light-ray);
-  let mismatch = halfVector.xz/halfVector.y+slope;
+  let halfVector = light-ray;
+  let mismatch = halfVector.xz/max(.0001,halfVector.y)+slope;
   let variance = .0008+(.0004+.002*intensity())*smoothstep(.001,.15,footprint);
   let glint = exp(-.5*dot(mismatch,mismatch)/variance);
   let sparkle = .032*glint/(variance+.0018);
@@ -194,23 +194,26 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let turbulence = detail(flow*vec2f(5.9,8.3)+curl*4.);
   let white = smoothstep(.39,.7,turbulence);
   let rise = dot(v.slope,ray.xz);
-  let transmission = smoothstep(-.11,.114,rise)*smoothstep(-.21,.36,v.swell)
+  let thin = smoothstep(.68,1.1,v.swell);
+  let transmission = smoothstep(-.11,.114,rise+.103*thin)*smoothstep(-.21,.36,v.swell)
     *smoothstep(.045,.24,-ray.y);
   if (frame.light==2.) {
     // Warm backlight penetrates the thinning lip. The thicker water
     // below absorbs the red, with the least sky on the steepest face.
     let thickness = smoothstep(.24,1.24,v.swell);
-    let body = mix(vec3f(.171,.20,.077),vec3f(.386,.431,.137),thickness);
-    color = mix(color,body*(.48+.81*curl+.14*white),transmission*.978);
+    let body = mix(vec3f(.163,.194,.077),vec3f(.372,.44,.131),thickness);
+    color = mix(color,body*(.47+.76*curl+.19*white),transmission*.978);
   }
   let foamGroup = detail(flow*.39);
   let breaking = v.swell+.32*dot(-v.slope,windAxis())+
     .54*(curl-.5)+.29*(turbulence-.5)+.76*(foamGroup-.5);
   let crest = smoothstep(1.157,1.37,breaking+.61*smoothstep(10.,17.,frame.wind))*smoothstep(7.,14.,frame.wind);
   let bubbles = noise(flow*32.+3.*turbulence);
-  let foam = vec3f(1.,.985,.924)*(.65+.19*white+.14*bubbles+.132*curl);
+  let foamLight = .53+.24*white+.16*bubbles+.26*curl+.12*foamGroup;
+  let foam = vec3f(1.,.985,.924)*foamLight;
   let froth = smoothstep(.36,1.,breaking)*smoothstep(11.,17.,frame.wind);
-  color = mix(color,foam,max(froth*white*.78,crest)*(1.-far));
+  let caps = max(froth*white*.78,crest);
+  color = mix(color,foam,caps*(1.-far));
   color = mix(color,distant(ray),mix(.39*haze,1.,far));
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,1./focal());
