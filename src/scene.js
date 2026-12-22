@@ -2,6 +2,7 @@ import { bedShader } from "./terrain.js";
 import { ground } from "./ground.js";
 import { stone } from "./stone.js";
 import { scatter } from "./scatter.js";
+import { water } from "./water.js";
 import { ocean } from "./sea.js";
 
 export const depthFormat = "depth32float";
@@ -167,56 +168,54 @@ fn distant(ray: vec3f) -> vec3f {
 }
 
 ${ocean}
+${water}
 
 fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let t = frame.time;
   let beach = o.xz+ray.xz*dist;
   let seaDistance = o.y/max(.0001,-ray.y);
   let p = o.xz+ray.xz*seaDistance;
-  if (p.x < -3.) { return distant(ray); }
+  if (p.x < -10.) { return distant(ray); }
   let footprint = min(dist,seaDistance)*pixel;
   let spread = footprint/max(.04,-ray.y);
-  let grain = detail(beach*vec2f(.7,.36));
-  let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
-  let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
-  let light = visibility(o+ray*min(dist,seaDistance),-1);
-  var ground = sand(beach,wet,reflection,spread,light);
-  if (dist*pixel<.01 && beach.x>-.6) {
-    ground = scatter(o,ray,dist,dist*pixel,ground,light);
-  }
-  if (beach.x>1.6 || ray.y>=0.) { return ground; }
-
   let edge = .62*sin(t*.91+.34*sin(p.y*1.3)) + .53*(noise(p*.5)-.5)
            + .23*(detail(p*3.)-.5);
-  let depth = edge-select(p.x,beach.x,dist<seaDistance);
+  let runup = edge-select(p.x,beach.x,dist<seaDistance);
   let aa = max(.004,footprint*1.1);
-  let slopes = ripples(origin()+ray.xz*seaDistance,spread);
-  var sea = lighting(ray,slopes,0.,spread);
-  if (frame.studySun.y > 0.) {
-    let normal = normalize(vec3f(-slopes.x,1.,-slopes.y));
-    let facing = saturate(dot(normal,-ray));
-    let across = distance(normalize(ray.xz+vec2f(.00001)),normalize(sun.xz));
-    let lane = exp(-pow(across/(.035-.17*ray.y),2.));
-    sea *= 1.-lane*vec3f(.01,.12,.35);
-    let alignment = vec2f(across,(-ray.y-sun.y)*.45) + slopes*vec2f(.18,.31);
-    let sparkle = exp(-dot(alignment,alignment)*1450.);
-    sea += vec3f(1.,.58,.16)*(lane*(.48+facing*.69)+sparkle*1.65);
+  let dry = beach.x>1.6 || ray.y>=0.;
+  var ground = vec3f(0.);
+  if (dry || runup<aa) {
+    let grain = detail(beach*vec2f(.7,.36));
+    let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
+    let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
+    let light = visibility(o+ray*min(dist,seaDistance),-1);
+    ground = sand(beach,wet,reflection,spread,light,false);
+    ground = scatter(o+ray*dist,ray,dist,dist*pixel,ground,light).rgb;
+    if (dry || runup < -aa-.12) { return ground; }
   }
-  sea = mix(sea,distant(ray),smoothstep(40.,120.,seaDistance/frame.eye))*(.51+.49*light);
-  let sheet = mix(ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),saturate(dot(ray,sun))), sea, smoothstep(.0,2.3,depth));
-  var color = mix(ground,sheet,smoothstep(-aa,aa,depth));
+  // The run-up follows the beach slope until it joins still water.
+  let height = mix(bed(p)+bedSlope*max(0.,runup),0.,smoothstep(.1,1.8,runup));
+  let surface = o+ray*min(dist,seaDistance-height/max(.18,-ray.y));
+  var sheet = shallow(surface,ray,spread);
+  sheet = mix(sheet,distant(ray),max(smoothstep(7.,10.,-p.x),
+    smoothstep(40.,120.,seaDistance/frame.eye)));
+  var color = mix(ground,sheet,smoothstep(-aa,aa,runup));
 
   // Broken wave crests run obliquely into the thin leading edge.
   let turbulence = detail(p*vec2f(1.65,1.)-vec2f(t*.28,0.));
   let phase = p.x*.97-t*1.12 + .09*p.y + 3.6*turbulence + .64*sin(.37*p.y);
-  let breaker = smoothstep(.73,1.,cos(phase)) * smoothstep(1.,4.,depth)
-              * (1.-smoothstep(8.,18.,depth));
+  let breaker = smoothstep(.73,1.,cos(phase)) * smoothstep(1.,4.,runup)
+              * (1.-smoothstep(8.,18.,runup));
   let froth = p*vec2f(22.,15.) - vec2f(t*.57,t*.14);
   let lace = mix(detail(froth),.5,smoothstep(.006,.066,spread));
   let foam = smoothstep(.47,.69,lace+.65*(turbulence-.43));
-  let rim = 1.-smoothstep(.008,.046+aa,abs(depth+.055*(lace-.5)));
-  let trail = exp(-abs(depth)*2.9)*smoothstep(-aa,aa,depth);
-  let bubbles = max(rim*.82,foam*trail+breaker*(.36+.62*foam));
+  let lip = abs(runup+.055*(lace-.5));
+  // Only thin the foam where a close view resolves the sheet.
+  let wide = max(smoothstep(.65,1.4,min(dist,seaDistance)),smoothstep(.0008,.003,footprint));
+  let rim = 1.-smoothstep(mix(.002,.008,wide),mix(.014,.046,wide)+aa,lip);
+  let trail = exp(-abs(runup)*2.9)*smoothstep(-aa,aa,runup);
+  let cover = mix(.65,1.,wide);
+  let bubbles = max(rim*.82,foam*trail*cover+breaker*(.36+.62*foam));
   color = mix(color,vec3f(.96,.87,.754)*(.73+lace*.34),
               min(1.,bubbles)*(1.-smoothstep(.07,.59,footprint)));
   return color;

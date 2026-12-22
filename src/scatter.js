@@ -31,13 +31,19 @@ fn shell(q: vec3f, id: f32, normal: vec3f, pixel: f32) -> vec3f {
   return nacre;
 }
 
-fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32) -> vec3f {
-  let p = o+ray*dist;
+struct ScatterSample {
+  rgb: vec3f,
+  direct: f32,
+}
+
+fn scatter(p: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32) -> ScatterSample {
+  if (pixel>=.01 || p.x<=-.6) { return ScatterSample(base,1.); }
   let bank = distance(p.xz,vec2f(3.,-7.))<.47+.12*noise(p.xz*13.);
   let size = select(.14,.043,bank);
   let cell = floor(p.xz/size);
   var closest = dist;
   var shade = 1.;
+  var direct = 1.;
   var object = base;
   for (var i=-1; i<=1; i++) {
     for (var j=-1; j<=1; j++) {
@@ -62,6 +68,8 @@ fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32)
       let shadow = smoothstep(1.-penumbra,1.+penumbra,length(delta-t*s));
       let ao = smoothstep(.86,1.51,length(delta));
       let fade = smoothstep(.72,1.42,max(abs(p.x-pos.x),abs(p.z-pos.y))/size);
+      // Ambient fill keeps the bed visible even when the sun is fully blocked.
+      direct = min(direct,mix(shadow,1.,fade));
       shade = min(shade,fade+(.43+.57*ao)*(.49+.51*shadow));
 
       let v = turn*ray/radius;
@@ -87,6 +95,7 @@ fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32)
     }
   }
   let result = select(base*mix(shade,1.,frame.day*.64),object,closest<dist);
-  return mix(result,base,smoothstep(.004,.01,pixel));
+  let fade = smoothstep(.004,.01,pixel);
+  return ScatterSample(mix(result,base,fade),mix(direct,1.,fade));
 }
 `;
