@@ -118,8 +118,8 @@ test("WebGPU shore renders live, freezes reproducibly and responds to controls",
 
   const browser = spawn(process.env.CHROME_BIN || shell || "google-chrome", [
     "--user-data-dir=" + profile, "--headless", "--no-sandbox", "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader",
-    // The runner lacks Vulkan window surfaces. Select SwiftShader for both ANGLE and WebGPU.
-    "--use-angle=swiftshader", "--use-webgpu-adapter=swiftshader",
+    // ANGLE needs its own SwiftShader selection when the runner has no system Vulkan driver.
+    "--use-angle=swiftshader", "--use-vulkan=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface",
     "--enable-logging=stderr", "http://127.0.0.1:" + server.address().port,
   ], {stdio:["ignore","ignore","pipe"]});
   let log = "";
