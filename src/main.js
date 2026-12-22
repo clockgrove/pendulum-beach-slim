@@ -1,6 +1,6 @@
 import { cameraControls, weatherControls } from "./controls.js";
 import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
-import { createDepthTarget, depthFormat, scene } from "./scene.js";
+import { createDepthTarget, depthFormat, frameBytes, scene } from "./scene.js";
 import { rocksNear } from "./terrain.js";
 import { views } from "./views.js";
 import { cloudModes, conditions, grid } from "./sea.js";
@@ -66,7 +66,7 @@ async function start() {
   const ocean = await translucent("seaVertex", "seaFragment");
   const spray = await translucent("sprayVertex", "sprayFragment");
   const uniform = device.createBuffer({
-    size: 112,
+    size: frameBytes,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const rockBuffer = device.createBuffer({

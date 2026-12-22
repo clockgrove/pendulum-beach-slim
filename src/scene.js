@@ -21,6 +21,8 @@ export function createDepthTarget(device, width, height) {
   };
 }
 
+export const frameBytes = 28 * Float32Array.BYTES_PER_ELEMENT;
+
 export const scene = /* wgsl */ `
 struct Frame {
   size: vec2f, time: f32, skySeed: f32,
