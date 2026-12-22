@@ -33,7 +33,11 @@ fn sand(p: vec2f, wet: f32, ray: vec3f, footprint: f32, shade: f32, submerged: b
   // small changes in slope. Keep that contrast at standing height.
   let sunward = smoothstep(-.03,min(.31,.035+sun.y*1.35),dot(normal,sun));
   let dry = mix(vec3f(.315,.261,.213),vec3f(.55,.425,.281),sunward);
-  let daylight = vec3f(.756,.739,.719)*(.84+.2*normal.y+.1*dot(normal,sun));
+  // Pale shell gravel higher on the strand scatters more diffuse light
+  // than the fine brown sand at the wash, even when both are dry.
+  let gravel = smoothstep(2.9,4.,p.x);
+  let albedo = mix(vec3f(.548,.49,.455),vec3f(.756,.739,.719),gravel);
+  let daylight = albedo*(.84+.2*normal.y+.1*dot(normal,sun));
   let dark = vec3f(.29,.224,.19) * (.84+.19*drift+.11*streaks);
   let damp = smoothstep(0.,.54,wet);
   let diffuse = mix(dry,vec3f(.38,.32,.312),.73*frame.haze);

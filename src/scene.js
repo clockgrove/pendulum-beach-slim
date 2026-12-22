@@ -105,7 +105,7 @@ fn sky(ray: vec3f, pixel: f32) -> vec3f {
     let layer = ray.xz / max(.035,y) + vec2f(.2,-.74);
     let wisps = detail(layer*vec2f(3.5,5.4)+frame.skySeed);
     let bank = detail(layer*vec2f(.76,1.22)+.36*wisps+frame.skySeed);
-    let cover = smoothstep(.629,.699,.71*bank+.29*wisps)*smoothstep(.105,.245,y);
+    let cover = smoothstep(.635,.702,.71*bank+.29*wisps)*smoothstep(.105,.245,y);
     let air = mix(vec3f(.96,.915,.826),vec3f(.395,.55,.69),smoothstep(.01,.34,y));
     let lit = vec3f(1.18,1.018,.765)*(.89+.19*wisps);
     color = mix(color,mix(air+.22*halo,lit,cover),frame.haze*.87);
@@ -204,7 +204,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
     .13*(noise(beach*610.)-.5) + .05*(detail(beach*39.)-.5);
   var ground = vec3f(0.);
   if (dry || depth<.012 || (local<1. && still<1.)) {
-    let wet = sandMoisture(beach)*localWater(beach);
+    let wet = sandMoisture(beach)*localWater(beach)*(1.-smoothstep(7.,7.2,beach.x));
     ground = sand(beach,wet,ray,spread,light,false);
     ground = scatter(o+ray*dist,ray,dist,dist*pixel,ground,light).rgb;
     if (dry) { return ground; }
