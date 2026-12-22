@@ -151,7 +151,10 @@ fn coast(ray: vec3f, background: vec3f, pixel: f32) -> vec3f {
                +.078*exp(-60.*abs(ray.y-foot));
     let rim = smoothstep(.55,.77,fold+.23*(rock-.4));
     let ridgeColor = hills+shade*vec3f(1.,.72,.49)+rim*gold*.084*k*beam();
-    color = mix(color,surfaceLight(ridgeColor)+grey()*.12,mask);
+    let range = 740.-k*270.;
+    let point = vec3f(frame.x,frame.eye,frame.along)+ray*range;
+    let light = mix(vec3f(1.),cloudLight(point),.18+.16*k);
+    color = mix(color,surfaceLight(ridgeColor)*light+grey()*.12,mask);
   }
   return color;
 }

@@ -3,7 +3,7 @@ import { displayInterval, isSoftware, Quality, tiers } from "./quality.js";
 import { createDepthTarget, depthFormat, scene } from "./scene.js";
 import { rocksNear } from "./terrain.js";
 import { views } from "./views.js";
-import { conditions, grid } from "./sea.js";
+import { cloudModes, conditions, grid } from "./sea.js";
 
 const canvas = document.querySelector("canvas");
 const message = document.querySelector("p");
@@ -120,7 +120,7 @@ async function start() {
       weather.wind, weather.angle, ...grid(width, height),
       x, 1, preset.daylight ?? 0, count,
       ...sun, preset.exposure ?? 1,
-      weather.heightFraction, ["clear", "scattered", "overcast"].indexOf(weather.clouds),
+      weather.heightFraction, cloudModes.indexOf(weather.clouds),
       frozen || benchmark ? seconds * weather.wind : travel, 0]);
   }
 
@@ -195,7 +195,7 @@ async function start() {
     const dt = Math.min(ms / 1000, 0.1);
     const view = camera(dt);
     seconds = frozen ? Number(params.get("t")) : seconds + dt;
-    travel += dt * weather.wind;
+    if (!frozen) travel += dt * weather.wind;
     const data = uniforms(width, height, seconds, view);
     if (!previousData || data.some((v, i) => v !== previousData[i])) {
       if (!depth || canvas.width !== width || canvas.height !== height) {

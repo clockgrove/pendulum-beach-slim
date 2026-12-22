@@ -22,7 +22,7 @@ fn cloudThreshold() -> f32 {
 }
 
 fn cover(p: vec3f) -> f32 {
-  if (frame.clouds!=1.) { return grey(); }
+  if (frame.clouds!=1. || p.y>=cloudBase) { return grey(); }
   let uv = cloudPoint(p,sunlight());
   return smoothstep(.024,.139,density(uv)-cloudThreshold());
 }
@@ -80,7 +80,7 @@ fn evening(ray: vec3f, d: f32) -> vec3f {
 struct Spray {
   @builtin(position) position: vec4f,
   @location(0) uv: vec2f,
-  @location(1) flow: vec3f,
+  @location(1) flow: vec2f,
   @location(2) anchor: vec3f,
 }
 
@@ -104,7 +104,7 @@ struct Spray {
   var v: Spray;
   v.position = vec4f(local.xy*2.*focal()/frame.size,nearPlane,local.z);
   v.uv = uv;
-  v.flow = vec3f(age,size,base.x+base.y);
+  v.flow = vec2f(age,base.x+base.y);
   v.anchor = anchor;
   return v;
 }
@@ -112,7 +112,7 @@ struct Spray {
 @fragment fn sprayFragment(v: Spray) -> @location(0) vec4f {
   let uv = v.uv;
   let age = v.flow.x;
-  let q = uv*vec2f(5.,3.) + vec2f(v.flow.z,-age*2.);
+  let q = uv*vec2f(5.,3.) + vec2f(v.flow.y,-age*2.);
   let curl = detail(q);
   let mist = detail(q*4.+curl*3.);
   let drops = noise(q*104.);

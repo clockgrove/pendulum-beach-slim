@@ -35,6 +35,9 @@ for (const name of names) {
   requests.set(name, path("t=12&seed=1&" + views[name]));
 }
 if (shadows) {
+  for (const t of [14, 26]) {
+    requests.set("still" + t, path("t=" + t + "&clouds=scattered&wind=0", "640x360"));
+  }
   for (const time of times) {
     for (const clouds of ["clear", "scattered"]) {
       requests.set(clouds + time, path("t=" + time + "&clouds=" + clouds, "640x360"));
@@ -51,6 +54,10 @@ function ready() {
   if (!window.edited) {
     const [key, value] = set.split("=");
     const input = document.getElementById(key);
+    if (!input) {
+      console.error("Missing weather control " + key);
+      return true;
+    }
     input.value = value;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     window.edited = true;
@@ -106,10 +113,22 @@ if (shadows) {
       return 1 - b / a;
     }
     const sea = attenuation(5, 175, 98, 38);
-    const sand = attenuation(580, 248, 58, 85);
+    const sand = attenuation(550, 175, 85, 30);
     console.log(t, { sea, sand });
     samples.push({ sea, sand });
   }
+  // The sky is above the hills here. With wind it should change, with
+  // zero wind the same patch must remain still even as waves advance.
+  async function skyDifference(first, last) {
+    const a = await pixels(first);
+    const b = await pixels(last);
+    let change = 0;
+    const length = 640 * 64 * 3;
+    for (let i = 0; i < length; i++) change += Math.abs(a[i] - b[i]);
+    return change / length;
+  }
+  assert.ok(await skyDifference("scattered14", "scattered26") > 3, "cloud motion");
+  assert.equal(await skyDifference("still14", "still26"), 0, "motion without wind");
   const [arriving, across, gone] = samples;
   assert.ok(arriving.sea > arriving.sand + .05, "shadow reaches water first");
   assert.ok(across.sand > arriving.sand + .15, "shadow crosses sand");
