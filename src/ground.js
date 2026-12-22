@@ -30,7 +30,7 @@ fn sand(p: vec2f, wet: f32, reflected: vec3f, footprint: f32, shade: f32) -> vec
   let streaks = noise(p*vec2f(9.,1.5)+drift*4.);
   let pits = detail(p*vec2f(38.,57.));
   let sunward = smoothstep(-.03,.31,dot(normal,sun));
-  let dry = mix(vec3f(.32,.265,.22),vec3f(.586,.457,.301),sunward);
+  let dry = mix(vec3f(.331,.277,.232),vec3f(.55,.425,.281),sunward);
   let daylight = vec3f(.756,.739,.719)*(.84+.2*normal.y+.1*dot(normal,sun));
   let dark = vec3f(.37,.257,.202) * (.84+.19*drift+.11*streaks);
   let tint = mix(mix(dry,daylight,frame.day),dark,wet);
