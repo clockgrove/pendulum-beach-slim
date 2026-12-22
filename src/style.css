@@ -1,0 +1,79 @@
+:root {
+  color-scheme: dark;
+  font: 14px system-ui, sans-serif;
+  color: #fffaf2;
+  background: #293442;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body { margin: 0; }
+canvas {
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  touch-action: none;
+  cursor: grab;
+  outline-offset: -3px;
+}
+canvas:active { cursor: grabbing; }
+p {
+  position: fixed;
+  top: 45%;
+  width: 100%;
+  text-align: center;
+}
+footer:not([hidden]) {
+  position: fixed;
+  inset: auto max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap-reverse;
+  gap: 6px;
+  pointer-events: none;
+}
+footer > div {
+  pointer-events: auto;
+  background: #161c23b8;
+  border: 1px solid #fff3;
+  box-shadow: 0 3px 14px #18101725;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.movement { display: flex; }
+button, select {
+  color: inherit;
+  background: none;
+  border: none;
+  font: 500 14px system-ui, sans-serif;
+  cursor: pointer;
+  outline-offset: -3px;
+}
+button {
+  min-width: 44px;
+  height: 46px;
+  padding: 0 13px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+button + button { border-left: 1px solid #fff2; }
+button:not(#height) { font-size: 21px; }
+button:active, button:hover, .quality:hover { background-color: #fff2; }
+.quality { position: relative; min-width: 146px; }
+.quality:hover { background-color: #151b22dd; }
+select {
+  width: 100%;
+  height: 46px;
+  padding: 0 10px 16px;
+}
+select:disabled { opacity: 1; }
+option { background: #24262a; }
+#timing {
+  position: absolute;
+  left: 14px;
+  bottom: 5px;
+  pointer-events: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #f8e7d2;
+}
