@@ -54,16 +54,16 @@ fn sand(p: vec2f, wet: f32, ray: vec3f, footprint: f32, shade: f32, submerged: b
     let mineral = base*(.8+.24*drift+.13*streaks)+texture+mottled-.033*specks-.23*flecks;
     return mineral * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
   }
-  let color = tint*(.88+.18*drift)+texture-.19*specks*(1.-smoothstep(4.6,5.25,p.x))+mottled;
+  let color = tint*(.88+.18*drift)+texture-.19*(1.-.86*damp)*specks*(1.-smoothstep(4.6,5.25,p.x))+mottled;
   let grainsLit = color * mix(vec3f(.34,.39,.48),vec3f(1.),shade);
 
   // The connected film breaks up before the grains dry. Its free surface
   // bridges the steep grain ridges, following only the broad beach slope.
   let film = smoothstep(.31,.72,wet+.15*(drift-.5)+.055*(pits-.5));
   if (film<=0.) { return grainsLit; }
-  let relief = mix(vec3f(-bedSlope,1.,0.),normal,.054);
+  let relief = mix(vec3f(-bedSlope,1.,0.),normal,.021);
   let ripple = vec2f(streaks-.5,noise(p*vec2f(17.,68.))-.5);
-  let n = normalize(relief+vec3f(ripple.x,0.,ripple.y)*.024);
+  let n = normalize(relief+vec3f(ripple.x,0.,ripple.y)*.015);
   let reflected = reflect(ray,n);
   let facing = saturate(dot(n,-ray));
   let sheen = .045+.955*(1.-smoothstep(.06,.72,facing));

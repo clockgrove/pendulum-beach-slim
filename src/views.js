@@ -9,7 +9,7 @@ export const views = {
   },
   swash: { x: 2.51, crouch: true, z: -2, yaw: -.45, pitch: -.19, followGround: true },
   mirror: {
-    x: 2.85, y: .41, z: -8, yaw: -3.04, pitch: -.315, focal: 1.04, followGround: true,
+    x: 2.54, y: .39, z: 28.6, yaw: -3.03, pitch: -.31, focal: 1.1, followGround: true,
     sun: [-.71, .1, -.7], haze: 1,
   },
   caustics: {

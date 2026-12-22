@@ -106,8 +106,8 @@ fn sky(ray: vec3f, pixel: f32) -> vec3f {
     let wisps = detail(layer*vec2f(3.5,5.4)+frame.skySeed);
     let bank = detail(layer*vec2f(.76,1.22)+.36*wisps+frame.skySeed);
     let cover = smoothstep(.54,.65,.78*bank+.22*wisps)*smoothstep(.07,.22,y);
-    let air = mix(vec3f(.96,.835,.69),vec3f(.436,.59,.706),smoothstep(.01,.34,y));
-    let lit = vec3f(1.,.875,.68)*(.89+.19*wisps);
+    let air = mix(vec3f(.96,.88,.765),vec3f(.436,.59,.706),smoothstep(.01,.34,y));
+    let lit = vec3f(1.13,.97,.74)*(.89+.19*wisps);
     color = mix(color,mix(air+.22*halo,lit,cover),frame.haze*.87);
     color += vec3f(.42,.31,.18)*exp(-6.*d)*frame.haze;
   }
