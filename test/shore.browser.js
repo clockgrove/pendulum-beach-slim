@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { globSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { once } from "node:events";
 
 // Run inside the browser with the real site in a small, same-origin frame.
@@ -31,12 +32,15 @@ async function smoke() {
   scratch.height = 90;
   const ctx = scratch.getContext("2d", {willReadFrequently: true});
   function pixels(canvas) {
-    ctx.drawImage(canvas, 0, 0);
-    return scratch.toDataURL();
+    return canvas.toDataURL();
   }
   const query = "?t=3&seed=17";
   let canvas = await open(query);
   const original = pixels(canvas);
+  const image = new Image();
+  image.src = original;
+  await image.decode();
+  ctx.drawImage(image, 0, 0);
   const rgb = (x,y) => ctx.getImageData(x,y,1,1).data;
   check(rgb(80,10)[2] > 100 && rgb(80,10)[0] > rgb(15,80)[0], "sky over darker sea");
   check(rgb(50,19)[0] > 210, "sunlit sky on the left");
@@ -91,8 +95,10 @@ test("WebGPU shore renders live, freezes reproducibly and responds to controls",
   });
   const installed = process.env.PLAYWRIGHT_BROWSERS_PATH;
   const shell = installed && globSync(installed + "/chromium_headless_shell-*/**/chrome-headless-shell")[0];
+  const profile = await mkdtemp(tmpdir() + "/beach-");
+  t.after(() => rm(profile, { recursive: true, force: true, maxRetries: 3 }));
   const browser = spawn(process.env.CHROME_BIN || shell || "google-chrome", [
-    "--headless", "--no-sandbox", "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader",
+    "--user-data-dir=" + profile, "--headless", "--no-sandbox", "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader",
     "--use-angle=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface",
     "--enable-logging=stderr", "http://127.0.0.1:" + server.address().port,
   ], {stdio:["ignore","ignore","pipe"]});
@@ -100,6 +106,8 @@ test("WebGPU shore renders live, freezes reproducibly and responds to controls",
   browser.stderr.on("data", data => { log = (log + data).slice(-4000); });
   browser.on("error", result.reject);
   browser.on("exit", code => result.reject(new Error("Browser exited " + code + log)));
-  t.after(() => browser.kill());
+  t.after(async () => {
+    if (browser.kill()) await once(browser, "exit");
+  });
   assert.equal(await result.promise, "ok", log);
 });
