@@ -294,8 +294,11 @@ struct ShorePixel {
       let runoff = water(q.xz);
       let flow = length(runoff.yz);
       let rivulet = detail(q.xz*vec2f(27.,19.) + q.y*4. + frame.time*1.8);
+      // A grid cell beside a steep face can hold fast water far below
+      // the hit point. Limit the sheen to the sheet and its wet margin.
+      let above = q.y-freeSurface(q.xz).x;
       let pouring = smoothstep(.001,.015,runoff.x)*smoothstep(.04,.66,flow)
-        * localWater(q.xz);
+        * localWater(q.xz)*(1.-smoothstep(.0,.045,above));
       let sheen = mix(vec3f(.42,.45,.46),vec3f(.96,.87,.77),
         smoothstep(.4,.78,rivulet+.29*runoff.w));
       rock = mix(rock,sheen,pouring*(.18+.76*rivulet));
