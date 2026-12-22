@@ -7,7 +7,7 @@ export const views = {
     sun: [-.95, .21, .22],
   },
   rocks: {
-    x: .84, y: 2.89, z: 1.65, yaw: -.238, pitch: -.217,
+    x: .84, y: 2.89, z: 1.65, yaw: -.251, pitch: -.222,
     exposure: .74, sun: [-.10, .072, .99],
   },
   intertidal: {

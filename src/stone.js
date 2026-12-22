@@ -96,7 +96,7 @@ fn colony(p: vec2f, base: vec3f, light: f32) -> vec3f {
   let lip = d+.014*ridge;
   let occlusion = smoothstep(.27,.58,lip);
   let radial = dot(normalize(local+.0001),vec2f(-.43,.9));
-  let chalk = vec3f(.98,.92,.75)*(.79+.19*id+.078*ridge+
+  let chalk = vec3f(.993,.966,.827)*(.79+.19*id+.078*ridge+
     radial*.27*smoothstep(.25,.36,lip)-.53*occlusion);
   let lid = vec3f(.54,.51,.43)*(.83+.24*radial+.11*ridge)*
     smoothstep(0.,.065,abs(local.y+(id-.5)*local.x*3.));
@@ -118,7 +118,7 @@ fn wrack(p: vec2f) -> vec3f {
     let r = length(leaf);
     let ridge = sqrt(max(0.,1.-r*r));
     let glint = exp(-68.*pow(abs(leaf.x+.36+.15*leaf.y),2.));
-    let olive = vec3f(.177,.195,.106)*(.51+.67*id+.27*ridge);
+    let olive = vec3f(.188,.205,.123)*(.51+.67*id+.27*ridge);
     let wet = olive+vec3f(.49,.59,.58)*glint*ridge*id*(.09+noise(q*12.))-
       .064*exp(-28.*abs(leaf.x));
     color = mix(color,wet,smoothstep(.0,.59,ridge));
