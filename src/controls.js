@@ -42,7 +42,7 @@ export function cameraControls(canvas, start) {
   }
 
   window.onkeydown = e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches("select, input")) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
     if (e.code === "KeyC" && !e.repeat) height.click();
     if (e.code.startsWith("Arrow")) e.preventDefault();
     held.add(e.code);

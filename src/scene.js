@@ -2,6 +2,7 @@ import { bedShader } from "./terrain.js";
 import { ground } from "./ground.js";
 import { stone } from "./stone.js";
 import { scatter } from "./scatter.js";
+import { atmosphere } from "./weather.js";
 import { ocean } from "./sea.js";
 
 export const depthFormat = "depth32float";
@@ -61,9 +62,11 @@ const nearPlane = .01;
 var<private> sun: vec3f;
 
 fn sunlight() -> vec3f {
-  if (frame.studySun.y > 0.) { return normalize(frame.studySun); }
+  if (frame.studySun.y > 0.) {
+    return normalize(vec3f(frame.studySun.x,mix(.017,frame.studySun.y,frame.sunHeight),frame.studySun.z));
+  }
   let elevation = select(.072,.087,frame.light==1.);
-  return normalize(vec3f(sin(frame.sun),elevation,cos(frame.sun)));
+  return normalize(vec3f(sin(frame.sun),mix(.017,elevation,frame.sunHeight),cos(frame.sun)));
 }
 
 fn focal() -> f32 {
@@ -81,7 +84,9 @@ fn camera() -> mat3x3f {
   return mat3x3f(right,cross(forward,right),forward);
 }
 
-fn sky(ray: vec3f, pixel: f32) -> vec3f {
+${atmosphere}
+
+fn sky(o: vec3f, ray: vec3f, pixel: f32) -> vec3f {
   let y = max(0.,ray.y);
   let d = distance(ray,sunlight());
   let halo = exp(-3.8*d);
@@ -113,9 +118,13 @@ fn sky(ray: vec3f, pixel: f32) -> vec3f {
   }
   if (frame.light==3.) {
     let billow = detail(ray.xz*1.7/(y+.12)+frame.skySeed);
-    return vec3f(.128,.162,.212)+.14*billow+smoothstep(.07,.35,y)*.58*billow;
+    color = vec3f(.128,.162,.212)+.14*billow+smoothstep(.07,.35,y)*.58*billow;
   }
-  return mix(color,vec3f(1.,1.,.965),disk);
+  color = mix(color,evening(ray,d),dusk());
+  if (frame.light!=3.) { color = mix(color,vec3f(1.,1.,.965),disk); }
+  let diffuse = mix(vec3f(.765,.778,.826),vec3f(.84,.856,.917),sqrt(y));
+  color = mix(color,diffuse*(1.-.48*dusk()),grey());
+  return vapour(color,o,ray);
 }
 
 // Three overlapping ridges. Use horizontal directions to keep them continuous
@@ -141,7 +150,8 @@ fn coast(ray: vec3f, background: vec3f, pixel: f32) -> vec3f {
     let shade = (.62*fold+.38*rock-.47)*(.14+.16*k)
                +.078*exp(-60.*abs(ray.y-foot));
     let rim = smoothstep(.55,.77,fold+.23*(rock-.4));
-    color = mix(color,hills+shade*vec3f(1.,.72,.49)+rim*gold*.084*k,mask);
+    let ridgeColor = hills+shade*vec3f(1.,.72,.49)+rim*gold*.084*k*beam();
+    color = mix(color,surfaceLight(ridgeColor)+grey()*.12,mask);
   }
   return color;
 }
@@ -161,10 +171,11 @@ fn distant(ray: vec3f) -> vec3f {
     .44*noise(az*(571.-ray.y*2033.))-.5;
   let distanceTexture = band*.226*smoothstep(.0,.017,-ray.y);
   let path = exp(-.5*pow(across/width,2.))*(.76+1.48*band);
+  if (grey()>0.) { return vec3f(.455,.495,.544)+distanceTexture; }
   if (frame.light==1.) { return vec3f(.16,.12,.11)+gold*path*.89+distanceTexture; }
   if (frame.light==2.) { return vec3f(.78,.728,.622)+gold*path*.21+distanceTexture; }
   if (frame.light==3.) { return vec3f(.26,.316,.36)+distanceTexture; }
-  return vec3f(.36,.41,.47)+gold*path*.81+distanceTexture;
+  return vec3f(.36,.41,.47)+gold*path*.81*beam()+distanceTexture;
 }
 
 ${ocean}
@@ -174,18 +185,19 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let beach = o.xz+ray.xz*dist;
   let seaDistance = o.y/max(.0001,-ray.y);
   let p = o.xz+ray.xz*seaDistance;
-  if (p.x < -3.) { return distant(ray); }
+  if (p.x < -3.) { return surfaceLight(distant(ray))*cloudLight(vec3f(p.x,0.,p.y)); }
   let footprint = min(dist,seaDistance)*pixel;
   let spread = footprint/max(.04,-ray.y);
   let grain = detail(beach*vec2f(.7,.36));
   let wet = 1.-smoothstep(.65,3.8,beach.x+1.4*(grain-.5));
-  let reflection = sky(vec3f(ray.x,-ray.y,ray.z),.018);
+  let reflection = sky(o+ray*dist,vec3f(ray.x,-ray.y,ray.z),.018);
   let light = visibility(o+ray*min(dist,seaDistance),-1);
+  let illumination = cloudLight(o+ray*min(dist,seaDistance));
   var ground = sand(beach,wet,reflection,spread,light);
   if (dist*pixel<.01 && beach.x>-.6) {
     ground = scatter(o,ray,dist,dist*pixel,ground,light);
   }
-  if (beach.x>1.6 || ray.y>=0.) { return ground; }
+  if (beach.x>1.6 || ray.y>=0.) { return surfaceLight(ground)*illumination; }
 
   let edge = .62*sin(t*.91+.34*sin(p.y*1.3)) + .53*(noise(p*.5)-.5)
            + .23*(detail(p*3.)-.5);
@@ -198,13 +210,13 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
     let facing = saturate(dot(normal,-ray));
     let across = distance(normalize(ray.xz+vec2f(.00001)),normalize(sun.xz));
     let lane = exp(-pow(across/(.035-.17*ray.y),2.));
-    sea *= 1.-lane*vec3f(.01,.12,.35);
+    sea *= 1.-beam()*lane*vec3f(.01,.12,.35);
     let alignment = vec2f(across,(-ray.y-sun.y)*.45) + slopes*vec2f(.18,.31);
     let sparkle = exp(-dot(alignment,alignment)*1450.);
-    sea += vec3f(1.,.58,.16)*(lane*(.48+facing*.69)+sparkle*1.65);
+    sea += beam()*vec3f(1.,.58,.16)*(lane*(.48+facing*.69)+sparkle*1.65);
   }
   sea = mix(sea,distant(ray),smoothstep(40.,120.,seaDistance/frame.eye))*(.51+.49*light);
-  let sheet = mix(ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),saturate(dot(ray,sun))), sea, smoothstep(.0,2.3,depth));
+  let sheet = mix(ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),beam()*saturate(dot(ray,sun))), sea, smoothstep(.0,2.3,depth));
   var color = mix(ground,sheet,smoothstep(-aa,aa,depth));
 
   // Broken wave crests run obliquely into the thin leading edge.
@@ -220,7 +232,7 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   let bubbles = max(rim*.82,foam*trail+breaker*(.36+.62*foam));
   color = mix(color,vec3f(.96,.87,.754)*(.73+lace*.34),
               min(1.,bubbles)*(1.-smoothstep(.07,.59,footprint)));
-  return color;
+  return surfaceLight(color)*illumination;
 }
 
 struct ShorePixel {
@@ -235,9 +247,10 @@ struct ShorePixel {
   let basis = camera();
   let ray = normalize(basis*vec3f(s,1.));
   let pixel = 1./focal;
-  var color = sky(ray,pixel);
-  let horizon = bedSlope*max(ray.x,0.);
   let o = vec3f(frame.across,frame.eye,frame.along);
+  let horizon = bedSlope*max(ray.x,0.);
+  var color = vec3f(0.);
+  if (ray.y>=horizon-pixel) { color = sky(o,ray,pixel); }
   let dist = sandDistance(o,ray);
   var solidDistance = dist;
   if (ray.y < horizon+pixel) {
@@ -251,7 +264,7 @@ struct ShorePixel {
     let q = o+hit.x*ray;
     if (q.y>-.19) {
       solidDistance = hit.x;
-      let rock = rockColor(q,ray,i32(hit.y),hit.x*pixel);
+      let rock = surfaceLight(rockColor(q,ray,i32(hit.y),hit.x*pixel))*cloudLight(q);
       // Absorb light through the shallow sheet down to the submerged foot.
       let transmittance = exp(14.*min(0.,q.y)/max(.2,-ray.y));
       color = mix(color,rock,(1.-rockFade(rocks[u32(hit.y)].center))*transmittance);

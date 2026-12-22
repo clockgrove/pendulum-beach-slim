@@ -19,7 +19,7 @@ fn shell(q: vec3f, id: f32, normal: vec3f, pixel: f32) -> vec3f {
   let pearl = mix(ivory,vec3f(.952,.979,1.),porcelain);
   let pigment = mix(pearl,vec3f(.68,.28,.094),stain*(1.-porcelain));
   let rim = smoothstep(.85,.96,r);
-  let lit = .54+.53*max(0.,dot(normal,sun))+.12*normal.y;
+  let lit = .54+.53*mix(.35,max(0.,dot(normal,sun)),beam())+.12*normal.y;
   let weather = detail(q.xz*41.)-.5;
   let lines = sin(a*87.+.5*sin(a*31.));
   var nacre = pigment*lit+fade*(ridges+.023*lines+.134*weather)+.1*rim;
@@ -79,14 +79,14 @@ fn scatter(o: vec3f, ray: vec3f, dist: f32, pixel: f32, base: vec3f, light: f32)
       let vein = detail(q.xz*5.+hue);
       let stone = mix(vec3f(.45,.56,.69),vec3f(.84,.787,.72),hue);
       let mottled = stone*(.87+.24*vein)+.14*(grain-.5);
-      let projected = max(0.,dot(n,sun));
+      let projected = mix(.35,max(0.,dot(n,sun)),beam());
       let diffuse = .58+.44*projected+.10*n.y;
       object = mottled*diffuse*mix(vec3f(1.,.83,.74),vec3f(1.),frame.day);
       if (isShell) { object = shell(q,hue,n,pixel); }
       object *= (.57+.43*light)*smoothstep(-.31,.52,q.y);
     }
   }
-  let result = select(base*mix(shade,1.,frame.day*.64),object,closest<dist);
+  let result = select(base*mix(shade,1.,max(frame.day*.64,1.-beam())),object,closest<dist);
   return mix(result,base,smoothstep(.004,.01,pixel));
 }
 `;

@@ -169,6 +169,10 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
     deep = vec3f(.175,.295,.256);
     ambient = mix(vec3f(.26,.334,.34),vec3f(.715,.73,.74),sky);
   }
+  if (grey()>0.) {
+    deep = vec3f(.038,.113,.092);
+    ambient = mix(vec3f(.13,.185,.205),vec3f(.81,.835,.896),sky);
+  }
   var color = mix(deep,ambient,sqrt(fresnel));
   // Unresolved facet slopes broaden the half-vector lobe. The angular
   // spread of a reflected sun increases with elevation of the viewer.
@@ -179,7 +183,7 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let sparkle = .032*glint/(variance+.0018);
   let amber = vec3f(1.,.59,.19);
   if (frame.light!=3.) {
-    color += 1.-exp(-sparkle*amber*vec3f(1.,.67,.3));
+    color += beam()*(1.-exp(-sparkle*amber*vec3f(1.,.67,.3)));
   }
   return color;
 }
@@ -227,6 +231,17 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let caps = max(froth*white*.78,crest);
   color = mix(color,foam,caps*(1.-far));
   color = mix(color,distant(ray),mix(.46*haze,1.,far));
+  let eye = vec3f(frame.x,frame.eye,frame.along);
+  let world = eye+v.offset;
+  color = surfaceLight(color)*cloudLight(world);
+  if (frame.eye>cloudBase) {
+    // At altitude unresolved wavelets merge into a softly reflecting surface.
+    let marine = smoothstep(68.,220.,frame.eye);
+    let mist = exp(-4.*abs(ray.y));
+    let water = vec3f(.472,.476,.5)+vec3f(.23,.3,.37)*mist+.048*(foamGroup-.5);
+    let aerial = water*mix(vec3f(1.),vec3f(.763,.888,.997),cover(world));
+    color = vapour(mix(color,surfaceLight(aerial),marine),eye,ray);
+  }
   if (ray.y > -.044 && ray.y < .29) {
     color = coast(ray,color,1./focal());
   }
