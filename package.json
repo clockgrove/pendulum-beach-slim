@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js test/*.test.mjs",
-    "test:full": "node --test test/*.browser.js",
+    "test:full": "node --test --test-concurrency=1 test/*.browser.js",
     "look": "node scripts/look.mjs"
   },
   "dependencies": {

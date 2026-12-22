@@ -100,7 +100,9 @@ fn sheetProbe(row: u32, i: u32) {
 `;
 
 async function run(code, rock) {
-  const adapter = await navigator.gpu.requestAdapter();
+  // Use Chromium's software adapter even on runners without a system Vulkan driver.
+  const adapter = await navigator.gpu.requestAdapter({ forceFallbackAdapter: true });
+  if (!adapter) throw new Error("WebGPU could not provide a SwiftShader adapter");
   const device = await adapter.requestDevice();
   const module = device.createShaderModule({ code });
   const pipeline = await device.createComputePipelineAsync({
@@ -168,17 +170,20 @@ test("WebGPU bends bed rays, reflects sky and sun, and moves caustics only in li
   const browser = spawn(process.env.CHROME_BIN || shell || "google-chrome", [
     "--user-data-dir=" + profile, "--headless", "--no-sandbox", "--enable-unsafe-webgpu",
     "--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--use-vulkan=swiftshader",
-    "--enable-features=Vulkan", "--disable-vulkan-surface", "http://127.0.0.1:" + server.address().port,
-  ], { stdio: "ignore" });
+    "--enable-features=Vulkan", "--disable-vulkan-surface",
+    "--enable-logging=stderr", "http://127.0.0.1:" + server.address().port,
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  let log = "";
+  browser.stderr.on("data", data => { log = (log + data).slice(-4000); });
   browser.on("error", result.reject);
-  browser.on("exit", code => result.reject(new Error("Browser exited " + code)));
+  browser.on("exit", code => result.reject(new Error("Browser exited " + code + "\n" + log)));
   t.after(async () => {
     if (browser.kill()) await once(browser, "exit");
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   });
 
   const response = await result.promise;
-  assert.ok(response.startsWith("["), response);
+  assert.ok(response.startsWith("["), response + "\n" + log);
   const [a, b, litA, litB, pebble] = JSON.parse(response);
   const close = (v, expected, tolerance) => assert.ok(Math.abs(v - expected) < tolerance, v + " vs " + expected);
   close(a[0], .8 / 1.333, .0001);

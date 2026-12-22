@@ -40,8 +40,9 @@ node scripts/gpu-capture.mjs --out .gpu-capture/shots --ready "window.beachReady
 Use Node 26 and run `npm ci` then `npm test` for the fast suite. It runs the shore quality checks
 (`test/*.test.js`) and the photographic study checks (`test/*.test.mjs`) without a browser.
 
-The merge queue also runs `npm run test:full` for `test/*.browser.js`. This renders a small page
-on SwiftShader using a local Chromium headless shell
+The merge queue also runs `npm run test:full` for `test/*.browser.js`. It runs one file at a time
+so separate Chromium processes do not compete for CPU while initializing SwiftShader.
+These tests use a local Chromium headless shell
 under `PLAYWRIGHT_BROWSERS_PATH` or the runner's Google Chrome. Set `CHROME_BIN` to override the executable.
 The browser opens only the test server on loopback.
 
