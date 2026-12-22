@@ -8,6 +8,8 @@ const { width, rows, dx, dz, x0 } = grid;
 const size = width * rows;
 const gravity = 9.81;
 const step = 1 / 60;
+const sheetDepth = .004; // Nominal contact line in wash().
+const drainSeconds = 6;
 
 // Each 80 m domain contains a complete 32 m window, even during the
 // hand-off 10–14 m from its centre. Leave at least 10 m at either wall.
@@ -33,6 +35,8 @@ class Stretch {
     this.z0 = first * dz;
     this.time = time;
     this.bed = new Float64Array(span * width);
+    // The film stays on the bed, even when the water stencil runs dry.
+    this.lastWash = new Float64Array(span * width).fill(-Infinity);
     this.state = fields(span * width);
     this.next = fields(span * width);
     this.sea = new Float64Array(span);
@@ -59,6 +63,7 @@ class Stretch {
         }
         this.bed[n] = bed;
         this.state.h[n] = Math.max(0, -bed);
+        if (-bed >= sheetDepth) this.lastWash[n] = this.time;
       }
     }
     this.filled = end;
@@ -80,7 +85,11 @@ class Stretch {
     return .215 * Math.tanh(height / .62);
   }
 
-  sweep(across, dt) {
+  moisture(i) {
+    return Math.max(0, 1 - (this.time - this.lastWash[i]) / drainSeconds);
+  }
+
+  sweep(across, dt, endTime) {
     const stride = across ? 1 : width;
     const count = across ? width : span;
     const lines = across ? span : width;
@@ -134,6 +143,7 @@ class Stretch {
         const depth = h + ratio * (mass - flux);
         const force = momentum - normal - pressure - .5 * gravity * h * h;
         next.h[n] = depth;
+        if (!across && depth >= sheetDepth) this.lastWash[n] = endTime;
         let ux = 0, uz = 0;
         if (depth > .0001) {
           ux = (h * speed + ratio * force) / depth;
@@ -180,7 +190,9 @@ class Stretch {
       const dt = Math.min(step, remaining, .7 * dx / Math.max(6, this.signal ?? 0));
       const speed = this.sweep(true, dt);
       const substeps = Math.max(1, Math.ceil(dt * speed / (.7 * dz)));
-      for (let i = 0; i < substeps; i++) this.signal = this.sweep(false, dt / substeps);
+      for (let i = 1; i <= substeps; i++) {
+        this.signal = this.sweep(false, dt / substeps, this.time + dt * (i / substeps));
+      }
       seconds -= dt;
       this.time += dt;
     }
@@ -204,9 +216,10 @@ export class Swash {
     // since the window last moved, before taking any differences.
     this.sea = new Float64Array(rows);
     this.lateral = new Float64Array(rows + 1);
-    this.upload = new Float32Array(size * 8);
+    this.upload = new Float32Array(size * 9);
     this.frame = this.upload.subarray(0, size * 4);
-    this.surface = this.upload.subarray(size * 4);
+    this.surface = this.upload.subarray(size * 4, size * 8);
+    this.moisture = this.upload.subarray(size * 8);
     this.follow(along);
   }
 
@@ -303,6 +316,7 @@ export class Swash {
     this.bed.set(a.band.bed.subarray(base, base + size));
     const left = a.band.state;
     if (this.visible.length === 1) {
+      for (let k = 0; k < size; k++) this.moisture[k] = a.band.moisture(base + k);
       for (const key of Object.keys(left)) {
         this.state[key].set(left[key].subarray(base, base + size));
       }
@@ -315,6 +329,7 @@ export class Swash {
       h[k] = ha + hb;
       u[k] = h[k] ? (ha * left.u[i] + hb * right.u[j]) / h[k] : 0;
       v[k] = h[k] ? (ha * left.v[i] + hb * right.v[j]) / h[k] : 0;
+      this.moisture[k] = a.weight * a.band.moisture(i) + b.weight * b.band.moisture(j);
       breaking[k] = a.weight * left.breaking[i] + b.weight * right.breaking[j];
     }
   }

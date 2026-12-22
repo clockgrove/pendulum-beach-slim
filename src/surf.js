@@ -1,16 +1,34 @@
 import { grid } from "./swash.js";
 
 export const surf = /* wgsl */ `
-@group(0) @binding(2) var<storage,read> swash: array<vec4f>;
+struct Swash {
+  layers: array<vec4f, ${2 * grid.width * grid.rows}>,
+  moisture: array<f32, ${grid.width * grid.rows}>,
+}
+@group(0) @binding(2) var<storage,read> swash: Swash;
 
-fn sampleGrid(p: vec2f, offset: u32) -> vec4f {
+fn gridPosition(p: vec2f) -> vec2f {
   let cell = vec2f(${grid.dx},${grid.dz});
   let start = vec2f(${grid.x0},frame.z0);
-  let q = clamp((p-start)/cell, vec2f(0.), vec2f(${grid.width - 1.001},${grid.rows - 1.001}));
+  return clamp((p-start)/cell, vec2f(0.), vec2f(${grid.width - 1.001},${grid.rows - 1.001}));
+}
+
+fn sampleGrid(p: vec2f, offset: u32) -> vec4f {
+  let q = gridPosition(p);
   let i = offset + u32(q.y)*${grid.width}u + u32(q.x);
   let j = i + ${grid.width}u;
   let f = fract(q);
-  return mix(mix(swash[i],swash[i+1u],f.x),mix(swash[j],swash[j+1u],f.x),f.y);
+  return mix(mix(swash.layers[i],swash.layers[i+1u],f.x),
+             mix(swash.layers[j],swash.layers[j+1u],f.x),f.y);
+}
+
+fn sandMoisture(p: vec2f) -> f32 {
+  let q = gridPosition(p);
+  let i = u32(q.y)*${grid.width}u + u32(q.x);
+  let j = i + ${grid.width}u;
+  let f = fract(q);
+  return mix(mix(swash.moisture[i],swash.moisture[i+1u],f.x),
+             mix(swash.moisture[j],swash.moisture[j+1u],f.x),f.y);
 }
 
 fn water(p: vec2f) -> vec4f {
