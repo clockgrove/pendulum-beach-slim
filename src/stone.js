@@ -1,3 +1,5 @@
+import { solidFraction } from "./terrain.js";
+
 export const stone = /* wgsl */ `
 struct Boulder {
   center: vec3f, height: f32,
@@ -142,8 +144,15 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   let normal = normalize(normalize(n/rock.radius)+bump*.83);
   let sunlit = max(0.,dot(normal,sun));
   let shade = visibility(p,index);
-  let tide = p.y+.072*(detail(uv*5.)-.5);
-  let dry = smoothstep(.17,.53,tide);
+  // Fit the tidal succession between the visible foot and the solid crest.
+  // Keep the upper limit fixed on tall outcrops and texture sizes in metres.
+  let base = rock.center.y+rock.radius.y-rock.height;
+  let foot = max(0.,base);
+  let crest = min(.60,base+${solidFraction}*rock.height);
+  let elevation = (p.y-foot)*.60/(crest-foot);
+  let stain = .072*(detail(uv*5.)-.5);
+  let tide = elevation+stain;
+  let dry = smoothstep(.17,.53,max(p.y,elevation)+stain);
   let veins = smoothstep(.68,.8,detail(uv*vec2f(3.,17.)+facet));
   let albedo = mix(vec3f(.18,.156,.147),vec3f(.62,.532,.435),dry);
   let texture = .39+.53*facet+.58*grain+.24*veins;
@@ -162,7 +171,7 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   color /= 1.+.44*max(color-.43,vec3f(0.));
   if (tide>.012 && tide<.5) {
     let band = smoothstep(.012,.094,tide)*(1.-smoothstep(.39,.5,tide));
-    let belt = smoothstep(.285,.30,p.y+.09*(detail(uv*14.)-.5)+.08*(p.z-rock.center.z));
+    let belt = smoothstep(.285,.30,elevation+.09*(detail(uv*14.)-.5)+.08*(p.z-rock.center.z));
     let growth = vec2f(p.z,p.y)+.12*p.x;
     let film = wrack(growth*vec2f(58.,64.)+p.y*21.)*(.72+.53*grain);
     let ao = (.39+.61*shade)*(.31+.65*sunlit+.74*frame.day);
@@ -171,7 +180,7 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
       let plates = colony(growth*66.,color,ao)*(.79+.4*noise(growth*994.));
       crust = mix(plates,crust,smoothstep(.002,.005,pixel));
     }
-    let coverage = smoothstep(.385,.694,detail(uv*9.)+.53*frame.day+.42*(facet-.5));
+    let coverage = smoothstep(.04,.35,detail(uv*9.)+.42*(facet-.5));
     color = mix(color,mix(crust,film,belt),band*coverage);
   }
   return color;

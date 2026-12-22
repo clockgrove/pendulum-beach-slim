@@ -50,6 +50,10 @@ const outcrops = [
   [1.21, 12.45, .51, .53, .73], [-4.31, 8.87, .85, .62, .6],
 ];
 
+// The centre line is solid up to this fraction even with the cap and
+// maximum erosion in stoneField. Leave at least 10 cm above still water.
+export const solidFraction = .78;
+
 // Conservative elliptical footprints for water displacement. The shader cuts
 // facets and surface pits inside these bounds. Height is measured from the bed.
 export function rocksNear(along) {
@@ -57,6 +61,7 @@ export function rocksNear(along) {
   function add(x, z, rx, rz, height) {
     if (Math.abs(z - along) > 44) return;
     const base = bedHeight(x, z);
+    if (base < 0) height = Math.max(height, (.10 - base) / solidFraction);
     rocks.push({ x, z, rx, rz, base, height, top: base + height });
   }
   for (const rock of outcrops) add(...rock);

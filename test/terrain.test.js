@@ -31,3 +31,13 @@ test("water obstacles keep their footprints and elevations as the camera walks",
     assert.deepEqual(overlap(rocks), overlap(rocksNear(z + 10)));
   }
 });
+
+test("short wash rocks leave ten centimetres for growth and dry stone after erosion", () => {
+  const wash = rocksNear(0).filter(r => r.base < 0);
+  assert.ok(wash.some(r => Math.abs(r.x + 2.546) < .001 && Math.abs(r.z + 4.142) < .001));
+  for (const rock of wash) {
+    // At 78% of the height the central axis is still inside even the deepest cut.
+    assert.ok(rock.base + .78 * rock.height >= .1 - 1e-12,
+      `insufficient exposed stone at ${rock.x}, ${rock.z}`);
+  }
+});
