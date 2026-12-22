@@ -168,6 +168,7 @@ fn rockColor(p: vec3f, ray: vec3f, index: i32, pixel: f32) -> vec3f {
   color += vec3f(.49,.455,.414)*rim*beam()*shade*max(0.,q.y)*(.76+.5*facet)*
     mix(.13+.55*fracture,1.,backlit);
   color += chalk*vec3f(.108,.094,.075)*(.52+.48*shade)*smoothstep(.22,.68,tide);
+  color += vec3f(.016,.052,.091)*(1.-dry)*(1.-sunlit)*smoothstep(8.,16.,frame.wind);
   color /= 1.+.44*max(color-.43,vec3f(0.));
   if (tide>.012 && tide<.5) {
     let band = smoothstep(.012,.094,tide)*(1.-smoothstep(.39,.5,tide));

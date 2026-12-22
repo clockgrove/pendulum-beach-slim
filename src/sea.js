@@ -240,9 +240,18 @@ fn lighting(ray: vec3f, slope: vec2f, swell: f32, footprint: f32) -> vec3f {
   let foam = vec3f(1.,.985,.924)*foamLight;
   let froth = smoothstep(.36,1.,breaking)*smoothstep(11.,17.,frame.wind);
   let caps = max(froth*white*.78,crest);
-  color = mix(color,foam,caps*(1.-far));
+  // Wind tears long, narrow rafts off whitecaps in the shallows.
+  let gale = smoothstep(12.,18.,frame.wind)*smoothstep(3.,10.,-p.x)*
+    (1.-smoothstep(30.,60.,-p.x));
+  if (gale>0.) {
+    let ribbons = detail(flow*vec2f(2.4,.53)+.43*curl);
+    let streak = smoothstep(.68,.78,ribbons+.13*(foamGroup-.5));
+    let broken = max(streak,crest*.65);
+    color = mix(color,foam,broken*gale);
+  }
+  color = mix(color,foam,caps*(1.-far)*(1.-.78*gale));
   color = mix(color,distant(ray),mix(.46*haze,1.,far));
-  let wall = v.shoal.x;
+  let wall = v.shoal.x*(1.-gale);
   if (wall>0.) {
     let steepness = smoothstep(.05,.66,wall+.16*(curl-.5));
     let spill = detail(vec2f(p.y*.18,p.x*.075-frame.time*.11));

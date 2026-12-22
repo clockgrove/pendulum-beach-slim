@@ -24,7 +24,7 @@ fn cloudThreshold() -> f32 {
 fn cover(p: vec3f) -> f32 {
   if (frame.clouds!=1.) { return grey(); }
   let uv = cloudPoint(p,sunlight());
-  return smoothstep(.0,.115,density(uv)-cloudThreshold());
+  return smoothstep(.024,.139,density(uv)-cloudThreshold());
 }
 
 fn cloudLight(p: vec3f) -> vec3f {
@@ -53,16 +53,16 @@ fn vapour(base: vec3f, origin: vec3f, ray: vec3f) -> vec3f {
     let stratus = (thickness-.5)*.24+.042*alignment;
     return base + stratus*haze*(1.-.48*dusk());
   }
-  let alpha = smoothstep(.0,.13,thickness-cloudThreshold());
+  let alpha = smoothstep(-.019,.09,thickness-cloudThreshold());
   let upwind = density(uv+.095*sun.xz);
   let edge = saturate(.44+(field-upwind)*3.6+(wisps-.5)*.72);
   let lining = pow(alignment,9.)*(1.-smoothstep(.48,.625,thickness));
   let warm = 1.-smoothstep(.1,.56,sun.y);
-  let shade = mix(vec3f(.639,.663,.694),vec3f(.32,.296,.355),warm);
+  let shade = mix(vec3f(.68,.706,.735),vec3f(.32,.296,.355),warm);
   let lit = mix(vec3f(1.,.998,.96),vec3f(1.,.695,.438),warm);
   let bounce = mix(shade,lit,edge*(1.-.48*warm));
   let tint = bounce*mix(vec3f(1.),vec3f(.68,.57,.65),dusk());
-  let distanceFade = mix(haze,smoothstep(.04,.45,elevation)*.84,step(cloudBase,origin.y));
+  let distanceFade = mix(haze,smoothstep(.04,.45,elevation)*.93,step(cloudBase,origin.y));
   return mix(base,tint+lining*vec3f(.99,.69,.35),distanceFade*alpha);
 }
 
@@ -99,7 +99,7 @@ struct Spray {
   let size = impulse*reach*radius*(1.-rockFade(rock.center));
   let basis = camera();
   let drift = wind*uv.y*(age-.45)*3.2;
-  let point = anchor + size*(basis[0]*uv.x*3.5+vec3f(drift.x,uv.y*4.3*lift,drift.y));
+  let point = anchor + size*(basis[0]*uv.x*3.5+vec3f(drift.x,uv.y*2.68*lift,drift.y));
   let local = (point-vec3f(frame.x,frame.eye,frame.along))*basis;
   var v: Spray;
   v.position = vec4f(local.xy*2.*focal()/frame.size,nearPlane,local.z);
@@ -121,8 +121,8 @@ struct Spray {
   let opacity = smoothstep(-.19,.055,body)*smoothstep(.12,.3,age)*
     (1.-smoothstep(.46,.73,age))*smoothstep(0.,.09,uv.y);
   let sunward = dot(camera()[0],sunlight());
-  let amber = vec3f(1.,.896,.684);
-  let light = mix(vec3f(.73,.81,.95),amber,beam()*saturate(.6+sunward*uv.x));
+  let amber = vec3f(1.,.865,.586);
+  let light = mix(vec3f(.73,.81,.95),amber,beam()*saturate(.68+sunward*uv.x));
   let color = light*(.76+.27*mist+.22*drops)*cloudLight(v.anchor);
   return vec4f(surfaceLight(color)*frame.exposure,opacity);
 }

@@ -14,7 +14,7 @@ export const views = {
     sun: [-1, .21, .2], clouds: "overcast", wind: 9,
   },
   wind: {
-    x: .38, y: 2.3, z: 20.2, yaw: Math.PI + .133, pitch: -.215, focal: 1.37,
+    x: .38, y: 2.3, z: 20.2, yaw: Math.PI + .133, pitch: -.303, focal: 1.37,
     sun: [-.94, .32, -.16], clouds: "scattered", wind: 18,
   },
   inland: { x: .38, y: 1.65, z: 10.2, yaw: 1.45, pitch: -.45 },
