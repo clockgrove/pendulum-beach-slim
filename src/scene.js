@@ -209,9 +209,10 @@ fn shore(o: vec3f, ray: vec3f, pixel: f32, dist: f32) -> vec3f {
   }
   sea = mix(sea,distant(ray),smoothstep(40.,120.,seaDistance/frame.eye))*(.51+.49*light);
   let shallow = ground*.63+reflection*.29*mix(vec3f(1.),vec3f(1.22,.91,.43),saturate(dot(ray,sun)));
-  let ripple = gradient(q*vec2f(21.,9.) - sample.yz*frame.time*.2);
+  let undulation = gradient(q*vec2f(21.,9.) - frame.time*.37);
+  let ripple = gradient(q*vec2f(97.,64.) + undulation*.75 - frame.time*.82);
   let diffuse = mix(matte*.93,vec3f(.338,.346,.322),smoothstep(.004,.052,depth))
-    + .038*ripple.x + .082*(detail(q*4.)-.5);
+    + .036*undulation.x + .031*ripple.y + .051*(detail(q*217.)-.5) + .082*(detail(q*4.)-.5);
   let film = mix(mix(shallow,diffuse,frame.day),sea,smoothstep(.067,.18,depth));
   let background = mix(ground,sea,1.-smoothstep(-.6,.04,q.x));
   return mix(background,wash(q,sample,film,ground,spread,light),localWater(q));
@@ -248,7 +249,7 @@ struct ShorePixel {
       var rock = rockColor(q,ray,i32(hit.y),hit.x*pixel);
       let runoff = water(q.xz);
       let flow = length(runoff.yz);
-      let rivulet = detail(q.xz*vec2f(27.,19.) + q.y*4. + frame.time*flow);
+      let rivulet = detail(q.xz*vec2f(27.,19.) + q.y*4. + frame.time*1.8);
       let pouring = smoothstep(.001,.015,runoff.x)*smoothstep(.04,.66,flow)
         * localWater(q.xz);
       let sheen = mix(vec3f(.42,.45,.46),vec3f(.96,.87,.77),

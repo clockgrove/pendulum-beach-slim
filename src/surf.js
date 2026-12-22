@@ -30,6 +30,7 @@ fn lace(p: vec2f, velocity: vec2f) -> f32 {
 
 fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
         footprint: f32, light: f32) -> vec3f {
+  if (sample.x < .0001) { return ground; }
   let flow = sample.yz;
   let grit = noise(p*810.);
   let swirl = detail(p*vec2f(6.,4.)-frame.time*.23);
@@ -41,16 +42,16 @@ fn wash(p: vec2f, sample: vec4f, film: vec3f, ground: vec3f,
   let wet = smoothstep(-aa,aa,d);
   let aeration = sample.w;
   let rush = smoothstep(-.24,.35,flow.x);
-  let rim = 1.-smoothstep(.00125,.0021+aa,abs(d-.0015));
+  let rim = (1.-smoothstep(.00125,.0021+aa,abs(d-.0015))) * smoothstep(.0001,.002,sample.x);
   let cells = lace(p,flow);
   let thin = 1.-smoothstep(.018,.038,d);
-  let density = .052*thin + .34*(swirl-.5) + .11*(chop-.5);
-  let web = smoothstep(.49,.56,cells+density+.15*(grit-.5));
-  let raft = web*(1.-smoothstep(.016,.043,d))*(.28+.72*rush);
+  let density = .087*thin + .34*(swirl-.5) + .11*(chop-.5);
+  let web = smoothstep(.49,.56,cells+density+.083*(grit-.5));
+  let raft = web*(1.-smoothstep(.018,.045,d))*(.28+.72*rush);
   let white = smoothstep(.1,.64,aeration) * smoothstep(.24,.61,cells+.22*aeration);
   let bubbles = max(rim*(.36+.64*rush),max(raft,white)*wet);
   let diffuse = mix(vec3f(1.,.916,.81),vec3f(.89,.91,.99),frame.day);
-  let bubbleLight = .98+.21*(chop-.5)+.26*(grit-.5)+.18*(cells-.5);
+  let bubbleLight = .98+.21*(chop-.5)+.18*(grit-.5)+.18*(cells-.5);
   let tint = diffuse*bubbleLight*(.51+.49*light);
   return mix(mix(ground,film,wet),tint,bubbles);
 }
