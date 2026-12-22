@@ -256,5 +256,358 @@
     ],
     "width": 1280,
     "height": 960
+  },
+  "shore": {
+    "photo": "shore.jpg",
+    "owner": "Shore composition",
+    "regions": {
+      "lit wash": {
+        "box": [26,630,205,85],
+        "rgb": [219,150,123],
+        "tolerance": 16
+      },
+      "foreground rock": {
+        "box": [380,555,191,38],
+        "rgb": [15,13,11],
+        "tolerance": 16
+      },
+      "sunset": {
+        "box": [313,200,239,120],
+        "rgb": [191,121,104],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "lit wash",
+      "denominator": "foreground rock",
+      "target": 90.657,
+      "tolerance": 18.131
+    },
+    "features": [
+      {
+        "name": "rock silhouette height",
+        "box": [402,488,175,141],
+        "axis": "y",
+        "tone": "dark",
+        "threshold": 0.02,
+        "statistic": "longest",
+        "min": 1,
+        "target": 90,
+        "tolerance": 23
+      }
+    ],
+    "width": 1280,
+    "height": 853
+  },
+  "caustics": {
+    "photo": "caustics.jpg",
+    "owner": "Shallow refraction",
+    "regions": {
+      "focused light": {
+        "box": [501,204,6,6],
+        "rgb": [236,224,193],
+        "tolerance": 16
+      },
+      "cell interior": {
+        "box": [520,204,6,6],
+        "rgb": [130,120,103],
+        "tolerance": 16
+      },
+      "thin sheet": {
+        "box": [870,795,130,63],
+        "rgb": [173,155,147],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "focused light",
+      "denominator": "cell interior",
+      "target": 3.947,
+      "tolerance": 0.789
+    },
+    "features": [
+      {
+        "name": "caustic cells",
+        "box": [20,40,900,322],
+        "axis": "x",
+        "tone": "dark",
+        "threshold": 0.56,
+        "statistic": "chord",
+        "min": 12,
+        "target": 90,
+        "tolerance": 23
+      },
+      {
+        "name": "caustic threads",
+        "box": [20,40,900,322],
+        "axis": "x",
+        "tone": "light",
+        "threshold": 0.56,
+        "statistic": "chord",
+        "min": 2,
+        "target": 3,
+        "tolerance": 1
+      }
+    ],
+    "width": 1280,
+    "height": 960
+  },
+  "rocks": {
+    "photo": "rocks.jpg",
+    "owner": "Wet rock shading",
+    "regions": {
+      "wet rim": {
+        "box": [519,440,52,20],
+        "rgb": [102,87,79],
+        "tolerance": 16
+      },
+      "shaded rock": {
+        "box": [500,492,73,58],
+        "rgb": [33,30,30],
+        "tolerance": 16
+      },
+      "lit water": {
+        "box": [658,280,51,47],
+        "rgb": [132,101,62],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "wet rim",
+      "denominator": "shaded rock",
+      "target": 7.16,
+      "tolerance": 1.432
+    },
+    "features": [
+      {
+        "name": "rim highlight depth",
+        "box": [501,416,82,71],
+        "axis": "y",
+        "tone": "light",
+        "threshold": 0.12,
+        "statistic": "longest",
+        "min": 1,
+        "target": 8,
+        "tolerance": 2
+      }
+    ],
+    "width": 1200,
+    "height": 675
+  },
+  "swell": {
+    "photo": "swell.jpg",
+    "owner": "Wave transmission",
+    "regions": {
+      "lit lip": {
+        "box": [475,513,208,28],
+        "rgb": [99,108,49],
+        "tolerance": 16
+      },
+      "wave foot": {
+        "box": [472,596,191,49],
+        "rgb": [56,63,32],
+        "tolerance": 16
+      },
+      "open water": {
+        "box": [720,277,313,98],
+        "rgb": [168,161,142],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "lit lip",
+      "denominator": "wave foot",
+      "target": 3.08,
+      "tolerance": 0.616
+    },
+    "features": [
+      {
+        "name": "wave face height",
+        "box": [434,407,289,231],
+        "axis": "y",
+        "tone": "dark",
+        "threshold": 0.18,
+        "statistic": "longest",
+        "min": 1,
+        "target": 97,
+        "tolerance": 24
+      }
+    ],
+    "width": 1280,
+    "height": 960
+  },
+  "clouds": {
+    "photo": "clouds.jpg",
+    "owner": "Cloud shadows",
+    "regions": {
+      "lit sea": {
+        "box": [280,348,90,43],
+        "rgb": [126,129,136],
+        "tolerance": 16
+      },
+      "shadow on sea": {
+        "box": [276,313,49,14],
+        "rgb": [101,119,138],
+        "tolerance": 16
+      },
+      "cloud": {
+        "box": [391,177,45,25],
+        "rgb": [195,199,203],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "lit sea",
+      "denominator": "shadow on sea",
+      "target": 1.229,
+      "tolerance": 0.246
+    },
+    "features": [
+      {
+        "name": "shadow width",
+        "box": [206,310,218,20],
+        "axis": "x",
+        "tone": "dark",
+        "threshold": 0.19,
+        "statistic": "longest",
+        "min": 1,
+        "target": 48.5,
+        "tolerance": 12
+      }
+    ],
+    "width": 800,
+    "height": 533
+  },
+  "overcast": {
+    "photo": "overcast.jpg",
+    "owner": "Diffuse sky and water",
+    "regions": {
+      "grey sky": {
+        "box": [264,70,707,214],
+        "rgb": [209,213,228],
+        "tolerance": 16
+      },
+      "green face": {
+        "box": [622,419,108,38],
+        "rgb": [20,52,42],
+        "tolerance": 16
+      },
+      "foam": {
+        "box": [51,437,203,21],
+        "rgb": [225,232,239],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "grey sky",
+      "denominator": "green face",
+      "target": 21.521,
+      "tolerance": 4.304
+    },
+    "features": [
+      {
+        "name": "breaker height",
+        "box": [620,328,130,200],
+        "axis": "y",
+        "tone": "dark",
+        "threshold": 0.17,
+        "statistic": "longest",
+        "min": 1,
+        "target": 64.5,
+        "tolerance": 16
+      }
+    ],
+    "width": 1280,
+    "height": 853
+  },
+  "wind": {
+    "photo": "wind.jpg",
+    "owner": "Wind and spray",
+    "regions": {
+      "spray": {
+        "box": [960,229,49,54],
+        "rgb": [221,208,178],
+        "tolerance": 16
+      },
+      "rough water": {
+        "box": [1050,231,96,47],
+        "rgb": [85,96,106],
+        "tolerance": 16
+      },
+      "wet ledge": {
+        "box": [753,376,83,48],
+        "rgb": [38,47,57],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "spray",
+      "denominator": "rough water",
+      "target": 5.333,
+      "tolerance": 1.067
+    },
+    "features": [
+      {
+        "name": "spray height",
+        "box": [948,198,64,120],
+        "axis": "y",
+        "tone": "light",
+        "threshold": 0.39,
+        "statistic": "longest",
+        "min": 1,
+        "target": 69,
+        "tolerance": 17
+      },
+      {
+        "name": "whitecap streaks",
+        "box": [1040,205,231,82],
+        "axis": "x",
+        "tone": "light",
+        "threshold": 0.19,
+        "statistic": "chord",
+        "min": 4,
+        "target": 12,
+        "tolerance": 3
+      }
+    ],
+    "width": 1280,
+    "height": 960
+  },
+  "strand": {
+    "photo": "strand.jpg",
+    "owner": "Shell detail",
+    "regions": {
+      "shell lip": {
+        "box": [778,33,27,71],
+        "rgb": [240,242,242],
+        "tolerance": 16
+      },
+      "shell shadow": {
+        "box": [407,558,45,63],
+        "rgb": [83,29,37],
+        "tolerance": 16
+      }
+    },
+    "ratio": {
+      "numerator": "shell lip",
+      "denominator": "shell shadow",
+      "target": 21.639,
+      "tolerance": 4.328
+    },
+    "features": [
+      {
+        "name": "bright shell band",
+        "box": [498,275,270,154],
+        "axis": "x",
+        "tone": "light",
+        "threshold": 0.3,
+        "statistic": "longest",
+        "min": 1,
+        "target": 53,
+        "tolerance": 13
+      }
+    ],
+    "width": 1280,
+    "height": 863
   }
 }

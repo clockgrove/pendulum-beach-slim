@@ -25,6 +25,14 @@ The second writes a **new** PNG. Open at 100% and pan. The photo is on the left 
 | [headland](../reference/postcard-golden-hour.jpg) | Shore layout | From the bluff, check the bright surf band against the curved beach and darker headland. |
 | [glitter](../reference/open-sea-glitter.jpg) | Sea reflections | Face the low sun. Look for broken horizontal slivers under it, widening toward the viewer. |
 | [dusk](../reference/sky-golden-hour.jpg) | Sky and haze | Centre the setting sun. Check the spread of warm glow below the cool sky and how little of it remains in the sea. |
+| [shore](../reference/shore.jpg) | Shore composition | Stand at eye height in the swash at El Matador. Check the dark rock against pink wash, thin curving edge and open horizon. |
+| [caustics](../reference/caustics.jpg) | Shallow refraction | Look down through the clear sheet. Compare thread thickness and cell width above the diagonal wash edge. The tiny paired samples straddle a single filament. |
+| [rocks](../reference/rocks.jpg) | Wet rock shading | Face the setting sun at El Pescador. Keep the rock core dark with a thin bright upper rim. This long exposure softens the moving water. |
+| [swell](../reference/swell.jpg) | Wave transmission | Look across open water at sunset. Check the green face under the lip, the dark foot and the spray catching gold. |
+| [clouds](../reference/clouds.jpg) | Cloud shadows | Use the aerial view to isolate shadow footprints. Compare the dark patch left of centre below the low cloud with the brighter sea beneath it. |
+| [overcast](../reference/overcast.jpg) | Diffuse sky and water | Crouch to water level. Check the height of the dark breaker between the flat grey sky and the near sheet. |
+| [wind](../reference/wind.jpg) | Wind and spray | Look across the ledges. Compare the spray plume and short whitecaps behind it, then check the wash spilling through the rocks. |
+| [strand](../reference/strand.jpg) | Shell detail | Look straight down. Compare the lit band of the central shell with the dark gaps, ridges and overlapping edges. |
 
 ## Measurement recipe
 
